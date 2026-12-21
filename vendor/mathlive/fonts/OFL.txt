@@ -1,0 +1,7 @@
+KaTeX math fonts bundled with MathLive
+
+The math fonts shipped in app/vendor/mathlive/fonts are the KaTeX fonts
+(based on Computer Modern). They are distributed under the SIL Open Font
+License, Version 1.1.
+
+Full license text: https://openfontlicense.org
