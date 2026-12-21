@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Graph Gallery · Catalyst</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vendor/mathlive/mathlive-fonts.css">
+  <script defer src="vendor/mathlive/mathlive.min.js"></script>
+  <style>
+    :root { color-scheme: dark; --bg:#0b0c0e; --card:#17181c; --line:#2a2c31; --text:#f4f4f5; --muted:#9a9ca3; --accent:#2878ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px clamp(14px, 4vw, 44px) 60px; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    header { max-width: 960px; margin: 0 auto 22px; }
+    .brand { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
+    .brand .lambda { color: var(--accent); }
+    p.lede { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+    main { max-width: 960px; margin: 0 auto; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+    .entry { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    .preview { min-height: 52px; display: flex; align-items: center; overflow-x: auto; color: var(--text); }
+    .preview math-span { font-size: 20px; }
+    input.source { width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 7px; background: #0e0f12; color: #c9d1ff; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    input.source:focus { border-color: var(--accent); outline: none; }
+    button.copy { justify-self: start; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: #1f2126; color: var(--text); font: 600 12.5px/1.2 inherit; cursor: pointer; }
+    button.copy:hover { border-color: #3a3d45; background: #262930; }
+    button.copy.is-copied { border-color: var(--accent); color: #fff; background: color-mix(in srgb, var(--accent) 35%, #1f2126); }
+    .hint { max-width: 960px; margin: 22px auto 0; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Catal<span class="lambda">λ</span>st · Graph Gallery</div>
+    <p class="lede">Tap <strong>Copy LaTeX</strong>, then paste the line into Catalyst or the Grapher.</p>
+  </header>
+  <main id="gallery">
+    <article class="entry" data-latex="x\sin(x)"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="\frac{\sin(x)}{x}"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="x\sin\left(\frac{1}{x}\right)"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="e^{-x^2}"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="e^{-x}\sin(5x)"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="\sin\left(x^2\right)"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="x^3 - 3x"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="\ln\left|x\right|\sin(x)"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="\sin(x) + \sin(2x)"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="y^2 = x^3 - x"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="x^2 + y^2 = 25"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="x = y^2 - 3"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="x \le y^2"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="\sin(\tan(x))"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+    <article class="entry" data-latex="x^x"><div class="preview"></div><input class="source" type="text" readonly aria-label="LaTeX source"><button class="copy" type="button">Copy LaTeX</button></article>
+  </main>
+  <p class="hint">Copies the LaTeX source, not the rendered math. Works over plain HTTP too (it falls back to a hidden textarea when the clipboard API is unavailable).</p>
+  <script>
+    (() => {
+      const entries = [...document.querySelectorAll('.entry')];
+      for (const entry of entries) {
+        const latex = entry.dataset.latex || '';
+        const preview = entry.querySelector('.preview');
+        const source = entry.querySelector('.source');
+        const math = document.createElement('math-span');
+        math.textContent = latex;
+        math.setAttribute('role', 'img');
+        math.setAttribute('aria-label', latex);
+        preview.append(math);
+        source.value = latex;
+      }
+      async function copyText(text) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+        } catch (_) {}
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+        document.body.append(area);
+        area.focus();
+        area.select();
+        try { area.setSelectionRange(0, text.length); } catch (_) {}
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+        area.remove();
+        return ok;
+      }
+      for (const button of document.querySelectorAll('button.copy')) {
+        button.addEventListener('click', async () => {
+          const latex = button.closest('.entry')?.dataset.latex || '';
+          const ok = await copyText(latex);
+          const source = button.closest('.entry')?.querySelector('.source');
+          if (!ok && source) { source.focus(); source.select(); }
+          button.textContent = ok ? 'Copied ✓' : 'Selected · copy';
+          button.classList.toggle('is-copied', ok);
+          window.setTimeout(() => { button.textContent = 'Copy LaTeX'; button.classList.remove('is-copied'); }, 1800);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
