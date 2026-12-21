@@ -3579,3 +3579,20 @@ body[data-theme="light"] .stats-table .stats-total-row td { background: var(--su
 @media (max-width: 720px) {
   .statstable-card { margin-left: 34px; }
 }
+
+/* Home: short about/FAQ copy for visitors and search engines. */
+.home-about {
+  width: 100%;
+  max-width: 620px;
+  margin: 34px 0 0;
+  padding: 0 2px;
+  color: var(--text-secondary, #a7a8ad);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.home-about h2 { margin: 0 0 8px; color: var(--text-primary, #f4f4f5); font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.home-about p { margin: 0 0 8px; }
+.home-about-faq { margin-top: 12px; border-top: 1px solid var(--border-subtle, #2a2c31); padding-top: 10px; }
+.home-about-faq summary { cursor: pointer; color: var(--text-primary, #f4f4f5); font-weight: 600; font-size: 12.5px; }
+.home-about-faq h3 { margin: 10px 0 2px; color: var(--text-primary, #f4f4f5); font-size: 12px; font-weight: 600; }
+.home-about-faq p { margin: 0 0 4px; }

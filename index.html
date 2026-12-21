@@ -19,6 +19,43 @@
   <meta name="twitter:image" content="https://loopotie.github.io/catalyst/assets/brand-banner.png">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <title>Catalyst - Math Notepad for Students</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Catalyst",
+    "alternateName": "Catalyst Math Notepad",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Any (web browser)",
+    "url": "https://loopotie.github.io/catalyst/",
+    "image": "https://loopotie.github.io/catalyst/assets/brand-banner.png",
+    "description": "A free math notepad for students with exact verified answers, equation and inequality solving, grouped statistics tables, and a full grapher.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "author": { "@type": "Person", "name": "Shauoji" },
+    "featureList": [
+      "Exact arithmetic and symbolic simplification",
+      "Equation solving and polynomial roots",
+      "Derivatives, integrals and limits",
+      "Exact inequality solving with interval notation",
+      "Grouped frequency statistics tables",
+      "Graphing with parameter sliders",
+      "Number line, drawing and Auto-Draw tools",
+      "Works on phone, tablet and laptop"
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      { "@type": "Question", "name": "Is Catalyst free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Catalyst is a free educational math notepad for students and teachers." } },
+      { "@type": "Question", "name": "Does Catalyst work on phones and tablets?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. It has touch layouts, the MathLive math keyboard, and a graph on top with the function input below." } },
+      { "@type": "Question", "name": "Where are my notes stored?", "acceptedAnswer": { "@type": "Answer", "text": "Notes, settings and variables are stored locally in your browser. Nothing is uploaded to a server." } },
+      { "@type": "Question", "name": "What math can Auto Solve do?", "acceptedAnswer": { "@type": "Answer", "text": "Arithmetic, exact trigonometry, equation solving, factoring, polynomial roots, calculus, limits, finite sums and exact inequalities." } }
+    ]
+  }
+  </script>
   <link rel="stylesheet" href="vendor/mathlive/mathlive-fonts.css">
   <script defer src="vendor/glisse-build/glisse-ui.js"></script>
   <!-- Notepad and solver foundations -->
@@ -87,6 +124,22 @@
               <small>Create a blank math note</small>
             </button>
           </div>
+          <section class="home-about" aria-labelledby="home-about-title">
+            <h2 id="home-about-title">Catalyst - a free math notepad for students</h2>
+            <p>Catalyst is a browser-based math workbench that turns a notepad into a calculator. Type math on any line and let Auto Solve give exact, verified answers: simplify expressions, solve equations and polynomial roots, factor, take derivatives and integrals, evaluate limits and solve inequalities in interval notation.</p>
+            <p>It also includes grouped-frequency statistics tables with step deviation and assumed mean, a full grapher for functions, implicit curves, inequalities and parameter sliders, a number line, drawing tools and Auto-Draw geometry. Notes are saved locally in your browser, so it works on a phone, tablet or laptop without an account.</p>
+            <details class="home-about-faq">
+              <summary>Frequently asked questions</summary>
+              <h3>Is Catalyst free?</h3>
+              <p>Yes. Catalyst is a free educational math notepad for students and teachers.</p>
+              <h3>Does it work on phones and tablets?</h3>
+              <p>Yes. The interface has touch layouts: MathLive's own math keyboard, the graph on top with the function input below, and full-screen settings.</p>
+              <h3>Where are my notes stored?</h3>
+              <p>Notes, settings and variables are stored locally in your browser. Nothing is uploaded to a server.</p>
+              <h3>What math can Auto Solve do?</h3>
+              <p>Arithmetic, exact trigonometry, equation solving, factoring, polynomial roots, calculus, limits, finite sums and exact inequalities.</p>
+            </details>
+          </section>
         </section>
         <div id="editor-view">
           <div id="question-blocks" aria-label="Questions at the top of the note"></div>
