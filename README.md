@@ -4,6 +4,8 @@
 
 A keyboard-first math workbench for students. Write math like a notepad, get exact and verified answers, graph everything, and keep it all in your browser.
 
+**Live site:** https://loopotie.github.io/catalyst/
+
 > **Beta** - features are still changing; expect rough edges and file an issue if something breaks.
 
 ## Highlights
