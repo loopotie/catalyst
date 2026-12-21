@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="data:,">
+  <title>Catalyst</title>
+  <link rel="stylesheet" href="vendor/mathlive/mathlive-fonts.css">
+  <script defer src="vendor/glisse-build/glisse-ui.js"></script>
+  <!-- Notepad and solver foundations -->
+  <script defer src="src/notepad/mathlive-adapter.js?v=20261218-letters1"></script>
+  <!-- Drawing and geometry engines -->
+  <script defer src="src/drawing/drawing-geometry.js"></script>
+  <script defer src="src/drawing/geometry-engine.js"></script>
+  <script defer src="src/drawing/auto-draw-engine.js?v=20261218-letters1"></script>
+  <script defer src="vendor/mathlive/mathlive.min.js"></script>
+  <script defer src="vendor/compute-engine/compute-engine.min.js"></script>
+  <!-- Domain engines -->
+  <script defer src="src/autosolve/math-engine.js?v=20261218-letters1"></script>
+  <script defer src="src/graph/graph-line.js?v=20261218-letters1"></script>
+  <script defer src="src/statistics/statistics-engine.js"></script>
+  <script defer src="src/graph/number-line.js"></script>
+  
+  <link rel="stylesheet" href="vendor/glisse-build/glisse-ui.css">
+  <link rel="stylesheet" href="macos-theme.css">
+  <link rel="stylesheet" href="styles.css?v=20261218-graph-letters1">
+</head>
+<body data-theme="amoled">
+  <div id="app-shell">
+    <nav id="activity-rail" aria-label="Math tools">
+      <button id="sidebar-brand" type="button" aria-label="Catalyst home" title="Catalyst home" onclick="window.mathNotepadHome?.()"><span aria-hidden="true">λ</span></button>
+      <button id="auto-draw-sidebar" class="activity-tool" type="button" aria-label="Auto Draw" title="Auto Draw" hidden><span class="lucide-icon" data-lucide="sparkles"></span></button>
+      <button id="graph-note" class="activity-tool" type="button" aria-label="Grapher" title="Grapher"><span class="lucide-icon" data-lucide="chart"></span></button>
+      <button id="statistics-note" class="activity-tool" type="button" aria-label="Statistics" title="Statistics" hidden><span class="lucide-icon" data-lucide="statistics"></span></button>
+      <button id="console-toggle" class="activity-tool" type="button" aria-label="Toggle console" aria-pressed="true" title="Toggle console"><span class="lucide-icon" data-lucide="terminal"></span></button>
+      <button id="settings-note" class="activity-tool" type="button" aria-label="Settings" title="Settings"><span class="lucide-icon" data-lucide="settings"></span></button>
+    </nav>
+    <div id="library-data-support" hidden aria-hidden="true">
+      <input id="library-search" type="search" aria-label="Search documents">
+      <div id="tree-scroll"><div id="folder-heading">Library</div><div id="folder-root-drop" class="tree-drop">All folders</div><div id="folder-tree"></div><div id="unfiled-heading" class="tree-drop">Unfiled notes</div><div id="unfiled-list" aria-label="Unfiled notes"></div></div>
+    </div>
+    <section id="workspace">
+      <header id="topbar">
+        <button id="ide-search" class="ide-icon-button" type="button" aria-label="Search this subset" title="Search this subset">⌕</button>
+        <math-field id="ide-search-input" class="ide-search-input" math-virtual-keyboard-policy="manual" virtual-keyboard-mode="off" aria-label="Search math in this subset" placeholder="\text{find}" hidden></math-field>
+        <nav id="note-tabs" aria-label="Note subsets"></nav>
+        <button id="note-tab-add" class="ide-icon-button" type="button" aria-label="Add subset" title="Add subset">＋</button>
+        <nav id="top-actions" aria-label="Note actions">
+          <button id="undo-note" class="ide-control-button" type="button" aria-label="Undo" title="Undo">↶</button>
+          <button id="redo-note" class="ide-control-button" type="button" aria-label="Redo" title="Redo">↷</button>
+        </nav>
+      </header>
+      <div id="workspace-body">
+      <main id="page" aria-label="Math notepad">
+        <div id="note-heading"><input id="note-title" type="text" maxlength="100" placeholder="Untitled note" aria-label="Note title"></div>
+        <section id="home-screen" hidden>
+          <header class="home-header"><div><div class="home-brand" aria-label="Catalyst"><span class="brand-wordmark" role="img" aria-label="Catalyst">Catal<span class="brand-lambda" aria-hidden="true">λ</span>st</span></div><h1>Recent</h1><p>Your notes, all in one place.</p></div></header>
+          <div class="home-library-controls">
+            <details id="home-kind-filter" class="home-filter-menu">
+              <summary class="ui-button" aria-label="Filter notes by content">Filter <span aria-hidden="true">⌄</span></summary>
+              <div class="home-filter-options" role="group" aria-label="Document type">
+                <button type="button" data-home-filter="all" aria-pressed="true">All notes</button>
+                <button type="button" data-home-filter="graph" aria-pressed="false">Graphs</button>
+                <button type="button" data-home-filter="drawing" aria-pressed="false">Drawings</button>
+              </div>
+            </details>
+            <input id="home-search" type="search" placeholder="Search documents" aria-label="Search documents">
+          </div>
+          <div id="home-documents" class="home-documents">
+            <button id="home-new-note" class="home-document new-document" type="button" aria-label="New note" onclick="window.mathNotepadStartNewNote?.()">
+              <span class="document-preview" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+              <strong>New note</strong>
+              <small>Create a blank math note</small>
+            </button>
+          </div>
+        </section>
+        <div id="editor-view">
+          <div id="question-blocks" aria-label="Questions at the top of the note"></div>
+          <div id="note-widgets" aria-label="Attachments above the math editor"></div>
+          <div id="graph-line-status" role="status" aria-live="polite" hidden></div>
+          <div id="anchored-graphs" aria-label="Graphs from note lines"></div>
+          <div id="note-line-numbers" aria-hidden="true"></div>
+          <div id="graph-candidate-indicator" role="note" aria-label="" title="" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-5 5"/></svg></div>
+          <math-field id="equations" math-virtual-keyboard-policy="manual" smart-mode smart-superscript aria-label="Multiline math notepad" aria-controls="autosolve-menu" aria-haspopup="dialog"></math-field>
+          <div id="note-definitions" aria-label="Variable definitions" hidden></div>
+          <div id="variable-limit-error" role="alert" hidden></div>
+          <div id="autosolve-feedback" role="status" aria-live="polite" hidden></div>
+          <div id="autosolve-menu" role="dialog" aria-labelledby="autosolve-menu-title" aria-describedby="autosolve-menu-help" aria-live="polite" hidden>
+            <div id="autosolve-menu-title">Which solve type?</div>
+            <div id="autosolve-menu-help" class="sr-only">Choose a verified operation for the expression above.</div>
+            <div id="autosolve-menu-hint">Press Enter to accept the best result</div>
+            <div id="autosolve-menu-actions" role="group" aria-label="Available Auto Solve actions"></div>
+          </div>
+        </div>
+        <section id="graph-workspace" hidden aria-label="Graph workspace">
+          <aside id="graph-expression-panel" aria-label="Expressions">
+            <div id="graph-expression-header">
+              <button id="graph-expression-add" type="button" aria-label="Add expression" title="Add expression">+</button>
+              <span class="graph-expression-header-spacer"></span>
+              <button id="graph-expression-undo" type="button" aria-label="Undo graph edit" title="Undo" disabled>↶</button>
+              <button id="graph-expression-redo" type="button" aria-label="Redo graph edit" title="Redo" disabled>↷</button>
+              <button id="graph-expression-collapse" type="button" aria-label="Hide expression list" title="Hide expression list">«</button>
+            </div>
+            <div id="graph-expression-rows"></div>
+          </aside>
+          <button id="graph-expression-expand" type="button" aria-label="Show expression list" title="Show expression list" hidden>»</button>
+          <div id="graph-canvas-panel">
+            <canvas id="graph-workspace-canvas" aria-label="Graph canvas"></canvas>
+            <div id="graph-point-popover" class="graph-point-popover" hidden>
+              <span id="graph-point-value"></span>
+              <button id="graph-point-copy" type="button">Copy</button>
+            </div>
+            <div id="graph-workspace-controls" aria-label="Zoom">
+              <button id="graph-workspace-zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+              <button id="graph-workspace-zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+            </div>
+          </div>
+        </section>
+      </main>
+      <section id="ide-bottom-panel" aria-label="Math output panel">
+        <nav id="ide-bottom-tabs" role="tablist" aria-label="Output views">
+          <button type="button" role="tab" data-output-tab="latex" aria-selected="true">LaTeX</button>
+          <button type="button" role="tab" data-output-tab="graph" aria-selected="false">Graph</button>
+          <button type="button" role="tab" data-output-tab="autosolve" aria-selected="false">Auto Solve</button>
+          <button type="button" role="tab" data-output-tab="variables" aria-selected="false">Variables</button>
+          <button type="button" role="tab" data-output-tab="console" aria-selected="false">Console</button>
+          <button type="button" role="tab" data-output-tab="functions" aria-selected="false">Functions</button>
+          <button type="button" id="ide-bottom-close" class="ide-bottom-close" aria-label="Close output panel" title="Close">×</button>
+        </nav>
+        <div id="ide-bottom-content" role="tabpanel"><pre id="ide-latex-source" hidden></pre><div id="ide-latex-preview" aria-label="Math preview"></div></div>
+      </section>
+      </div>
+      <footer id="ide-statusbar" aria-label="Document status"><span id="ide-error-count">0 issues</span><span id="ide-line-count">0 lines</span><span id="ide-word-count">0 words</span><span id="ide-variable-count">0 defined</span><span id="ide-widget-count">0 attachments</span><span id="save-status" aria-live="polite"></span></footer>
+    </section>
+    <aside id="utilities-sidebar" aria-label="Pinned graphs and drawings">
+      <div id="utilities-resize" role="separator" aria-orientation="vertical" aria-label="Resize tools sidebar" aria-valuemin="260" aria-valuemax="420" aria-valuenow="300" tabindex="0"></div>
+      <div id="utilities-header">
+        <div id="utilities-brand">Tools</div>
+        <button id="utilities-toggle" class="ui-button" type="button" aria-label="Open tools sidebar" title="Open tools sidebar" aria-expanded="false">‹</button>
+      </div>
+      <nav id="utilities-tabs" aria-label="Tool sections">
+        <button class="utility-tab" type="button" data-utility-tab="graphs" aria-selected="false">Graphs</button>
+        <button class="utility-tab" type="button" data-utility-tab="drawings" aria-selected="true">Drawings</button>
+      </nav>
+      <section class="utility-panel" data-utility-panel="drawings">
+        <button id="utility-draw-note" class="ui-button primary-button" type="button">＋ New drawing</button>
+        <div id="utility-drawings" aria-label="Pinned drawings"></div>
+      </section>
+      <section class="utility-panel" data-utility-panel="graphs" hidden>
+        <button id="utility-graph-note" class="ui-button primary-button" type="button">＋ New graph</button>
+        <div id="utility-graphs" aria-label="Pinned graphs"></div>
+      </section>
+    </aside>
+  </div>
+  <dialog id="folder-dialog">
+    <form id="folder-form">
+      <h2 id="folder-dialog-title">New folder</h2>
+      <input id="folder-name" type="text" maxlength="80" required aria-label="Folder name" placeholder="Folder name">
+      <div id="folder-save-error" role="alert" hidden></div>
+      <div id="folder-form-actions">
+        <button id="cancel-folder" class="ui-button" type="button">Cancel</button>
+        <button id="create-folder" class="ui-button primary-button" type="button">Create</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="rename-note-dialog" aria-labelledby="rename-note-title">
+    <form id="rename-note-form">
+      <h2 id="rename-note-title">Rename note</h2>
+      <input id="rename-note-input" type="text" maxlength="100" required aria-label="Note title">
+      <div id="rename-note-actions"><button id="cancel-rename-note" class="ui-button" type="button">Cancel</button><button class="ui-button primary-button" type="submit">Rename</button></div>
+    </form>
+  </dialog>
+  <dialog id="trash-dialog" aria-labelledby="trash-title">
+    <section id="trash-panel">
+      <div class="trash-heading"><h2 id="trash-title">Trash</h2><button id="clear-trash" class="ui-button danger-button" type="button">Clear trash</button></div>
+      <p class="widget-note">Deleted notes and folders stay here until restored or permanently deleted.</p>
+      <div id="trash-items"></div>
+      <div class="trash-footer"><button id="close-trash" class="ui-button danger-button" type="button">Close</button></div>
+    </section>
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <aside class="settings-sidebar">
+        <div class="settings-search-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="settings-search" class="settings-search" type="search" placeholder="Search" aria-label="Search settings">
+        </div>
+        <div class="settings-account">
+          <span class="settings-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8.5" r="3.6" fill="currentColor"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <div class="settings-account-copy">
+            <div class="settings-brand">
+              <span class="brand-wordmark" role="img" aria-label="Catalyst">Catal<span class="brand-lambda" aria-hidden="true">λ</span>st</span>
+            </div>
+            <span class="settings-account-subtitle">Local workspace</span>
+          </div>
+        </div>
+        <nav id="settings-categories" aria-label="Settings categories">
+          <button class="settings-category" type="button" data-settings-tab="general" aria-selected="true">
+            <span class="settings-category-icon" aria-hidden="true"><svg class="settings-badge" viewBox="0 0 28 28" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6.5" fill="#6e6e73"/><circle cx="14" cy="14" r="3.4" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M14 7.2v2M14 18.8v2M7.2 14h2M18.8 14h2M9.2 9.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 9.2l-1.4 1.4M10.6 17.4l-1.4 1.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <span class="settings-category-label">General &amp; Math</span>
+          </button>
+          <button class="settings-category" type="button" data-settings-tab="autosolve" aria-selected="false">
+            <span class="settings-category-icon" aria-hidden="true"><svg class="settings-badge" viewBox="0 0 28 28" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6.5" fill="#2f9e8f"/><path d="M5 17c2.6-8 5.4 8 8 0s5.4-8 8 0" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg></span>
+            <span class="settings-category-label">Auto Solve</span>
+          </button>
+          <button class="settings-category" type="button" data-settings-tab="customization" aria-selected="false">
+            <span class="settings-category-icon" aria-hidden="true"><svg class="settings-badge" viewBox="0 0 28 28" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6.5" fill="#0a84ff"/><circle cx="14" cy="14" r="6.2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M14 7.8a6.2 6.2 0 0 0 0 12.4Z" fill="#fff"/></svg></span>
+            <span class="settings-category-label">Appearance</span>
+          </button>
+          <button class="settings-category" type="button" data-settings-tab="folders" aria-selected="false">
+            <span class="settings-category-icon" aria-hidden="true"><svg class="settings-badge" viewBox="0 0 28 28" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6.5" fill="#34c759"/><ellipse cx="14" cy="9.5" rx="5.6" ry="2.3" fill="none" stroke="#fff" stroke-width="1.7"/><path d="M8.4 9.5v4.2c0 1.3 2.5 2.3 5.6 2.3s5.6-1 5.6-2.3V9.5M8.4 13.7v4.2c0 1.3 2.5 2.3 5.6 2.3s5.6-1 5.6-2.3v-4.2" fill="none" stroke="#fff" stroke-width="1.7"/></svg></span>
+            <span class="settings-category-label">Folders &amp; Notes</span>
+          </button>
+          <button class="settings-category" type="button" data-settings-tab="extras" aria-selected="false">
+            <span class="settings-category-icon" aria-hidden="true"><svg class="settings-badge" viewBox="0 0 28 28" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6.5" fill="#af52de"/><path d="m14 6 1.9 5.1L21 13l-5.1 1.9L14 20l-1.9-5.1L7 13l5.1-1.9L14 6Z" fill="#fff"/></svg></span>
+            <span class="settings-category-label">Extras</span>
+          </button>
+          <button class="settings-category" type="button" data-settings-tab="advanced" aria-selected="false">
+            <span class="settings-category-icon" aria-hidden="true"><svg class="settings-badge" viewBox="0 0 28 28" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6.5" fill="#8e8e93"/><path d="M7 10h14M7 18h14" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="11" cy="10" r="2.1" fill="#8e8e93" stroke="#fff" stroke-width="1.8"/><circle cx="17" cy="18" r="2.1" fill="#8e8e93" stroke="#fff" stroke-width="1.8"/></svg></span>
+            <span class="settings-category-label">Advanced</span>
+          </button>
+          <button class="settings-category" type="button" data-settings-tab="about" aria-selected="false">
+            <span class="settings-category-icon" aria-hidden="true"><svg class="settings-badge" viewBox="0 0 28 28" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6.5" fill="#5856d6"/><path d="M9.5 19.5 14 8.5l4.5 11" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="settings-category-label">About</span>
+          </button>
+        </nav>
+      </aside>
+      <section class="settings-content">
+        <header class="settings-content-header">
+          <div class="settings-nav-chevrons">
+            <button id="settings-back" class="settings-chevron" type="button" aria-label="Back" title="Back" disabled>‹</button>
+            <button id="settings-forward" class="settings-chevron" type="button" aria-label="Forward" title="Forward" disabled>›</button>
+          </div>
+          <h2 id="settings-title">Settings</h2>
+        </header>
+        <h3 id="settings-section-title">General</h3>
+        <div class="settings-pages">
+          <div class="settings-card-group">
+            <section class="settings-page settings-card" data-settings-page="general">
+              <label><span class="setting-copy"><strong>View</strong><small>Choose how many editor controls are shown.</small></span><select id="view-mode"><option value="simple">Simple</option><option value="advanced">Advanced</option></select></label>
+              <details class="settings-submenu"><summary>Keyboard shortcuts</summary><div><span>Control+/ — switch between math and normal writing</span><span>Command+S — save immediately</span><span>Command+Shift+S — export a TeX file</span><span>Command+Shift+O — import a TeX or text file</span></div></details>
+            </section>
+          </div>
+          <div class="settings-card-group">
+            <section class="settings-page settings-card" data-settings-page="autosolve" hidden>
+              <p class="widget-note"><strong>Radon Engine</strong> — the local symbolic engine currently running this notebook.</p>
+              <label class="settings-check"><input id="autosolve-enabled" type="checkbox" checked><span class="setting-copy"><strong>Auto Solve</strong><small>Enable and disable solve triggers.</small></span></label>
+              <label class="settings-check"><input id="autosolve-enter-best" type="checkbox" checked><span class="setting-copy"><strong>Enter chooses the best answer</strong><small>Press Enter to run the first ranked answer in the result menu.</small></span></label>
+              <label class="settings-check"><input id="autosolve-all-answers" type="checkbox"><span class="setting-copy"><strong>Show all available answers</strong><small>Keep every verified engine action in the result menu.</small></span></label>
+              <label><span class="setting-copy"><strong>Add variable definitions note-wide</strong><small>Choose how x=1 and similar definitions apply across this note.</small></span><select id="autosolve-definitions-mode"><option value="never">Never</option><option value="ask">Ask</option><option value="auto">Auto</option></select></label>
+              <label><span class="setting-copy"><strong>Answer format</strong><small>Rank exact fractions or decimal results first.</small></span><select id="autosolve-output-mode"><option value="fraction">Fractions / exact</option><option value="decimal">Decimal</option></select></label>
+              <label><span class="setting-copy"><strong>Preset</strong><small>Choose the default style for calculations.</small></span><select id="autosolve-preset"><option value="arithmetic">Arithmetic</option><option value="general">General</option><option value="advanced">Advanced</option><option value="custom">Custom</option></select></label>
+              <div id="autosolve-options">
+                <label><span class="setting-copy"><strong>Expansion</strong><small>Choose how much symbolic expansion to apply.</small></span><select id="autosolve-expand"><option value="none">No expand</option><option value="short">Short expand</option><option value="long">Long expand</option></select></label>
+                <label class="settings-check"><input id="autosolve-exact-trig" type="checkbox"><span class="setting-copy"><strong>Exact trigonometry</strong><small>Evaluate familiar degree angles as exact values.</small></span></label>
+                <label><span class="setting-copy"><strong>Decimal places</strong><small>Set the precision used for approximate results.</small></span><input id="autosolve-decimal-places" type="number" min="0" max="12" step="1" value="2"></label>
+              </div>
+              <p class="widget-note">A line containing <code>==</code> opens the available answers. <code>.==</code> requests a decimal result.</p>
+            </section>
+          </div>
+          <div class="settings-card-group">
+            <section class="settings-page settings-card" data-settings-page="customization" hidden>
+              <label><span class="setting-copy"><strong>Color mode</strong><small>Use a light, dark, or pure-black surface.</small></span><select id="theme-mode"><option value="amoled">AMOLED black</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+              <label><span class="setting-copy"><strong>Primary color</strong><small>Set the accent used for selected controls and actions.</small></span><select id="primary-color"><option value="blue">Blue</option><option value="red">Red</option><option value="green">Green</option><option value="white">White</option></select></label>
+              <label><span class="setting-copy"><strong>Motion</strong><small>Subtle interface animations.</small></span><select id="motion-mode"><option value="off">Off</option><option value="subtle">Subtle</option></select></label>
+              <p class="widget-note">This changes the app’s primary buttons and selection accents. Close buttons stay red.</p>
+            </section>
+          </div>
+          <div class="settings-card-group">
+            <section class="settings-page settings-card" data-settings-page="folders" hidden>
+              <p class="widget-note">Rename or delete folders and notes here.</p>
+              <h3 class="widget-title">Folders</h3>
+              <div id="settings-folder-list" class="settings-collection"></div>
+              <h3 class="widget-title">Notes</h3>
+              <div id="settings-note-list" class="settings-collection"></div>
+            </section>
+          </div>
+          <div class="settings-card-group">
+            <section class="settings-page settings-card" data-settings-page="extras" hidden>
+              <div class="settings-static-row"><strong>Extras</strong><small>Available in the next pass.</small></div>
+              <div class="settings-legacy-controls" hidden>
+                <label class="settings-check"><input id="permanent-delete" type="checkbox"><span class="setting-copy"><strong>Delete permanently</strong><small>Skip Trash when removing notes and folders.</small></span></label>
+                <label class="settings-check"><input id="no-homepage" type="checkbox"><span class="setting-copy"><strong>Open last note</strong><small>Skip the home screen when the app starts.</small></span></label>
+              </div>
+            </section>
+          </div>
+          <div class="settings-card-group">
+            <section class="settings-page settings-card" data-settings-page="advanced" hidden>
+              <div class="settings-static-row"><strong>Advanced</strong><small>Available in the next pass.</small></div>
+              <div class="settings-legacy-controls" hidden>
+                <p class="widget-note">These actions affect saved notes and folders in this browser.</p>
+                <div class="settings-danger-zone"><div><strong>Destructive actions</strong><small>These changes cannot be undone after confirmation.</small></div>
+                  <button id="settings-open-trash" class="ui-button" type="button">Open Trash</button>
+                  <button id="clear-all-notes" class="ui-button danger-button" type="button">Clear all notes</button>
+                  <button id="clear-all-data" class="ui-button danger-button" type="button">Clear all app data</button>
+                  <button id="revert-settings" class="ui-button danger-button" type="button">Revert settings to defaults</button>
+                </div>
+              </div>
+            </section>
+          </div>
+          <div class="settings-card-group">
+            <section class="settings-page settings-card about-page" data-settings-page="about" hidden>
+              <div class="about-hero">
+                <div class="about-orb-field" aria-hidden="true">
+                  <span class="about-orb orb-a"></span>
+                  <span class="about-orb orb-b"></span>
+                  <span class="about-orb orb-c"></span>
+                  <span class="about-orb-blur"></span>
+                </div>
+                <div class="about-hero-copy">
+                  <div class="about-logo" title="Double-click for the Catalyst animation"><span class="brand-wordmark" role="img" aria-label="Catalyst">Catal<span class="brand-lambda" aria-hidden="true">λ</span>st</span></div>
+                </div>
+              </div>
+              <div class="about-credits">
+                <div class="about-credit">
+                  <div class="about-credit-copy"><strong>Shauoji</strong><small>Creator</small></div>
+                  <div class="about-credit-links">
+                    <a href="https://github.com/shaouji" target="_blank" rel="noreferrer">GitHub</a>
+                    <a href="mailto:shaouji@gmail.com">shaouji@gmail.com</a>
+                  </div>
+                </div>
+                <div class="about-credit">
+                  <div class="about-credit-copy"><strong>Thanks to</strong><small>MathLive and the open-source tools that make Catalyst possible: CortexJS Compute Engine, Glisse UI, Lucide, and Vite.</small></div>
+                </div>
+                <div class="about-credit">
+                  <div class="about-credit-copy"><strong>Built in part with</strong><small>OpenCode and Codex.</small></div>
+                </div>
+              </div>
+              <details class="about-engine">
+                <summary class="about-engine-chip"><span class="about-engine-dot" aria-hidden="true"></span><span>Radon Engine</span><small>Active Auto Solve engine</small></summary>
+                <div class="about-engine-panel">
+                  <h4>Radon Engine</h4>
+                  <p>Catalyst’s active Auto Solve engine: a local symbolic engine built on the CortexJS Compute Engine.</p>
+                  <dl class="about-engine-facts">
+                    <div><dt>Type</dt><dd>Symbolic math engine</dd></div>
+                    <div><dt>Runtime</dt><dd>CortexJS Compute Engine (MathJSON)</dd></div>
+                    <div><dt>Handles</dt><dd>Exact arithmetic, simplification, equation solving, polynomial roots, calculus, limits, and graph preparation</dd></div>
+                    <div><dt>Where it runs</dt><dd>Entirely in this browser tab; no math is sent to a server.</dd></div>
+                  </dl>
+                </div>
+              </details>
+              <div class="about-legal-row">
+                <button type="button" class="ui-button about-legal-button" data-settings-tab="legal">Terms &amp; Conditions · Legal</button>
+              </div>
+            </section>
+          </div>
+          <div class="settings-card-group">
+            <section class="settings-page settings-card legal-page" data-settings-page="legal" hidden>
+              <div class="legal-copy">
+                <h4>Terms &amp; Conditions</h4>
+                <p>Catalyst is provided as-is for personal and educational use, without warranty of any kind. Verify important results before relying on them.</p>
+                <h5>Privacy</h5>
+                <p>Notes, drawings, settings, and variables are stored locally in this browser. Catalyst does not upload your notes.</p>
+                <h5>Your data</h5>
+                <p>You control your data. You can clear saved notes and settings from this browser at any time in Settings → Advanced.</p>
+                <h5>Third-party software</h5>
+                <p>MathLive and Compute Engine are by CortexJS and are distributed under their respective licenses. Other open-source tools are credited in About.</p>
+                <h5>Contact</h5>
+                <p><a href="mailto:shaouji@gmail.com">shaouji@gmail.com</a></p>
+                <button type="button" class="ui-button" data-settings-tab="about">Back to About</button>
+              </div>
+            </section>
+          </div>
+        </div>
+        <div id="settings-status" class="widget-message" role="status" aria-live="polite" hidden></div>
+        <div id="settings-actions">
+          <button id="cancel-settings" class="ui-button danger-button" type="button">Close</button>
+        </div>
+      </section>
+    </form>
+  </dialog>
+  <dialog id="draw-dialog" class="draw-dialog" aria-labelledby="draw-title">
+    <h2 id="draw-title" class="sr-only">Manual Draw</h2>
+    <form id="draw-form">
+      <div id="draw-workspace">
+        <aside id="draw-tool-panel" aria-label="Manual drawing tools">
+          <section class="draw-tool-section"><h3>Tools</h3>
+            <div class="draw-tool-grid" role="toolbar" aria-label="Drawing tools">
+              <button class="ui-button draw-tool" type="button" data-editor-tool="select" aria-pressed="true" aria-label="Select and move" title="Select and move"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 10-6 1-3 6L5 3Z"/></svg><span>Select</span></button>
+              <button class="ui-button draw-tool" type="button" data-editor-tool="pan" aria-pressed="false" aria-label="Pan board" title="Pan board"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M22 12l-3-3m3 3-3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3"/></svg><span>Pan</span></button>
+              <button class="ui-button draw-tool" type="button" data-new-shape="line" aria-pressed="false" aria-label="Lines" title="Lines"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M4 20h4m12-16v4"/></svg><span>Lines</span></button>
+              <button class="ui-button draw-tool" type="button" data-editor-tool="shape-picker" aria-pressed="false" aria-label="Insert shape" title="Insert shape"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="m7 15 4-5 3 3 2-2 2 4"/></svg><span>Shape</span></button>
+              <button class="ui-button draw-tool" type="button" data-editor-tool="settings" aria-pressed="false" aria-label="Canvas settings" title="Canvas settings"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.9Z"/></svg><span>Settings</span></button>
+            </div>
+          </section>
+          <section class="draw-tool-section"><h3>Lines and angles</h3>
+            <div class="draw-field-row">
+              <button class="ui-button draw-tool" type="button" data-editor-tool="angle" aria-pressed="false" aria-label="Set angle" title="Set an angle at a connected corner"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16L4 4v16Zm4-4a6 6 0 0 1 4-4"/></svg><span>Angle</span></button>
+              <input id="angle-edit-value" class="draw-field" type="text" placeholder="e.g. 45°" aria-label="Selected angle" inputmode="decimal" disabled>
+              <button id="apply-angle" class="ui-button primary-button" type="button" aria-label="Insert selected angle" title="Insert angle">Insert</button>
+            </div>
+            <div class="draw-field-row line-length-row">
+              <input id="line-length-input" class="draw-field" type="text" placeholder="Line length, e.g. 5 cm (optional)" aria-label="Desired length for the next line" inputmode="decimal">
+              <span></span>
+            </div>
+          </section>
+          <section class="draw-tool-section"><h3>Insert</h3>
+            <div class="draw-tool-grid" role="toolbar" aria-label="Insert and editing tools">
+              <button class="ui-button draw-tool" type="button" data-editor-tool="freehand" aria-pressed="false" aria-label="Freehand draw" title="Freehand draw"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg><span>Freehand</span></button>
+              <button class="ui-button draw-tool" type="button" data-editor-tool="text" aria-pressed="false" aria-label="Text box" title="Text box"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M12 5v14m-4 0h8"/></svg><span>Text</span></button>
+              <button class="ui-button draw-tool" type="button" data-editor-tool="fill" aria-pressed="false" aria-label="Fill or color object" title="Fill closed shape or color line"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 8-8 8-8-8 8-8Z"/><path d="M4 15H2v6h20v-6"/></svg><span>Fill</span></button>
+              <button class="ui-button draw-tool" type="button" data-editor-tool="ink-eraser" aria-pressed="false" aria-label="Erase ink" title="Erase ink strokes"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 9-11 8 7-9 10H7zM13 21h8"/></svg><span>Ink erase</span></button>
+              <button class="ui-button draw-tool" type="button" data-editor-tool="shape-eraser" aria-pressed="false" aria-label="Erase object" title="Delete a whole object"><svg class="draw-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l-1 14H5L4 7Zm3 0V4h10v3M9 11v6m6-6v6"/></svg><span>Erase</span></button>
+            </div>
+          </section>
+          <section class="draw-tool-section"><h3>Define</h3>
+            <div class="draw-field-row contextual-dimension-row">
+              <input id="dimension-edit-value" class="draw-field" type="text" placeholder="Length, e.g. 5 cm" aria-label="Selected line or side length" inputmode="decimal">
+              <button id="apply-dimension" class="ui-button primary-button" type="button" aria-label="Apply selected length" title="Apply length">Set</button>
+            </div>
+            <div class="draw-field-row">
+              <input id="drawing-text-value" class="draw-field" type="text" maxlength="80" placeholder="Label, e.g. A" aria-label="Selected object or corner label" autocomplete="off" disabled>
+              <span></span>
+            </div>
+          </section>
+          <section class="draw-tool-section"><h3>Canvas settings</h3>
+            <div class="draw-field-row"><label for="canvas-size">Canvas capacity<select id="canvas-size"><option value="small">100 units</option><option value="medium">500 units</option><option value="large">1,000 units</option><option value="extra-large">10,000 units</option></select></label></div>
+            <label class="draw-tool-toggle" for="dynamic-dimensions"><span>Dynamic Dimensions</span><input id="dynamic-dimensions" type="checkbox" checked></label>
+            <label class="draw-tool-toggle" for="auto-label"><span>Auto-label corners</span><input id="auto-label" type="checkbox" checked></label>
+            <div id="line-length-armed" class="draw-status-chip" role="status" aria-live="polite"></div>
+          </section>
+          <section class="draw-tool-section"><h3>Style</h3>
+            <div class="draw-color-palette" role="group" aria-label="Drawing colors">
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#f4f4f5" data-draw-color="#f4f4f5" aria-label="White" title="White" aria-pressed="true"></button>
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#ef4444" data-draw-color="#ef4444" aria-label="Red" title="Red" aria-pressed="false"></button>
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#f97316" data-draw-color="#f97316" aria-label="Orange" title="Orange" aria-pressed="false"></button>
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#eab308" data-draw-color="#eab308" aria-label="Yellow" title="Yellow" aria-pressed="false"></button>
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#22c55e" data-draw-color="#22c55e" aria-label="Green" title="Green" aria-pressed="false"></button>
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#14b8a6" data-draw-color="#14b8a6" aria-label="Teal" title="Teal" aria-pressed="false"></button>
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#3b82f6" data-draw-color="#3b82f6" aria-label="Blue" title="Blue" aria-pressed="false"></button>
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#8b5cf6" data-draw-color="#8b5cf6" aria-label="Purple" title="Purple" aria-pressed="false"></button>
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#ec4899" data-draw-color="#ec4899" aria-label="Pink" title="Pink" aria-pressed="false"></button>
+              <button class="ui-button draw-color-swatch" type="button" style="--swatch:#94a3b8" data-draw-color="#94a3b8" aria-label="Slate" title="Slate" aria-pressed="false"></button>
+            </div>
+          </section>
+          <section class="draw-tool-section"><h3>History</h3><div class="draw-tool-row"><button id="undo-drawing" class="ui-button" type="button" aria-label="Undo drawing action" title="Undo">↶ Undo</button><button id="redo-drawing" class="ui-button" type="button" aria-label="Redo drawing action" title="Redo">↷ Redo</button></div></section>
+          <details class="draw-section"><summary>Snapping</summary><div class="draw-section-content draw-snaps" role="group" aria-label="Snap settings">
+            <button class="ui-button" type="button" data-snap="endpoints" aria-pressed="true">Endpoints</button>
+            <button class="ui-button" type="button" data-snap="midpoints" aria-pressed="true">Midpoints</button>
+            <button class="ui-button" type="button" data-snap="centers" aria-pressed="true">Centers</button>
+            <button class="ui-button" type="button" data-snap="edges" aria-pressed="true">Edges</button>
+            <button class="ui-button" type="button" data-snap="intersections" aria-pressed="true">Intersections</button>
+            <button class="ui-button" type="button" data-snap="grid" aria-pressed="false">Grid</button>
+            <button class="ui-button" type="button" data-snap="angles" aria-pressed="true">Angle increments</button>
+            <button class="ui-button" type="button" data-snap="parallel" aria-pressed="true">Parallel</button>
+            <button class="ui-button" type="button" data-snap="perpendicular" aria-pressed="true">Perpendicular</button>
+            <button class="ui-button" type="button" data-snap="alignments" aria-pressed="true">Horizontal / vertical alignment</button>
+            <button class="ui-button" type="button" data-snap="tangents" aria-pressed="true">Circle tangents</button>
+          </div></details>
+          <div id="drawing-measure-readout" class="drawing-facts" aria-live="polite"></div>
+        </aside>
+        <div id="draw-divider" role="separator" aria-label="Resize tools and drawing board" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="600" aria-valuenow="440" tabindex="0" title="Drag to resize the tool panel"></div>
+        <div id="draw-canvas-panel">
+          <div class="draw-canvas-actions">
+            <button class="ui-button" id="draw-close" type="button" data-dialog-close aria-label="Cancel drawing" title="Cancel">×</button>
+            <button class="ui-button primary-button" id="save-drawing" type="button" title="Insert this diagram into the note">Insert</button>
+          </div>
+          <svg id="drawing-canvas" viewBox="0 0 1000 600" role="application" aria-label="Diagram drawing board"></svg>
+          <div id="diagram-labels" class="diagram-labels" aria-label="Diagram measurements"></div>
+          <div id="draw-status" class="draw-helper" role="status" aria-live="polite"></div>
+          <div class="draw-canvas-options" aria-label="Canvas zoom controls">
+            <button id="canvas-zoom-out" class="ui-button" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+            <output id="canvas-zoom-value" for="canvas-zoom">100%</output>
+            <button id="canvas-zoom-in" class="ui-button" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button id="canvas-fit" class="ui-button" type="button" title="Fit drawing to board">Fit</button>
+            <input id="canvas-zoom" type="range" min="10" max="10000" step="10" value="100" aria-label="Canvas zoom">
+          </div>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="graph-type-dialog" class="graph-type-dialog" aria-labelledby="graph-type-title">
+    <div class="graph-type-picker">
+      <h2 id="graph-type-title">New Graph</h2>
+      <div class="graph-type-picker-body">
+        <div class="graph-type-options" role="listbox" aria-label="Choose a graph type">
+          <button type="button" class="graph-type-choice selected" data-graph-mode="both" aria-selected="true"><strong>Functions + data</strong><small>Plot equations and point sets</small></button>
+          <button type="button" class="graph-type-choice" data-graph-mode="functions" aria-selected="false"><strong>Functions</strong><small>Plot one or more equations</small></button>
+          <button type="button" class="graph-type-choice" data-graph-mode="data" aria-selected="false"><strong>Data points</strong><small>Plot coordinate sets</small></button>
+        </div>
+        <div class="graph-type-thumbnail" aria-hidden="true"><div class="thumbnail-grid"><span>y</span><i></i><b>x</b></div><p id="graph-type-description">A Cartesian graph for equations and coordinate data.</p></div>
+      </div>
+      <footer><button id="graph-type-cancel" class="ui-button" type="button">Cancel</button><button id="graph-type-choose" class="ui-button primary-button" type="button">Choose</button></footer>
+    </div>
+  </dialog>
+  <dialog id="graph-dialog" class="graph-dialog" aria-labelledby="graph-editor-title">
+    <form id="graph-form">
+      <h2 id="graph-editor-title" class="sr-only">Graph</h2>
+      <div class="graph-editor-layout">
+        <div id="graph-input-panel">
+          <section id="graph-function-section" class="graph-section"><label class="graph-field-label" for="graph-function-input">Function</label><div class="widget-controls graph-function-entry"><math-field id="graph-function-input" class="graph-expression graph-math-input" math-virtual-keyboard-policy="manual" smart-mode smart-superscript placeholder="e.g. y = 2x + 1" aria-label="Function to graph"></math-field><button id="graph-add-function" class="ui-button" type="button">Add function</button></div><p class="graph-example">e.g. y = 2x + 1</p><div id="graph-feedback" role="status" aria-live="polite"></div><div id="graph-function-list"></div></section>
+          <nav class="graph-toolbar" aria-label="Graph controls">
+            <div class="graph-tool-group"><button id="graph-select-tool" class="ui-button graph-tool-selected" type="button" aria-pressed="true">Select</button><button id="graph-pan-tool" class="ui-button" type="button" aria-pressed="false">Pan</button></div>
+            <button id="graph-center-origin" class="ui-button" type="button">Center Origin</button><button id="graph-equalize-axes" class="ui-button" type="button">Equalize Axes</button><button id="graph-fit" class="ui-button" type="button">Fit</button>
+          </nav>
+          <div id="graph-ranges" hidden><label>x min<input id="graph-xmin" type="number" step="any" value="-10"></label><label>x max<input id="graph-xmax" type="number" step="any" value="10"></label><label>y min<input id="graph-ymin" type="number" step="any" value="-10"></label><label>y max<input id="graph-ymax" type="number" step="any" value="10"></label></div>
+          <label class="graph-angle-unit-row" for="graph-angle-unit"><span>Trig angles</span><select id="graph-angle-unit"><option value="radians">Radians</option><option value="degrees">Degrees</option></select></label>
+          <details id="graph-data-section" class="graph-section"><summary>Data points</summary>
+            <div id="graph-data-list"></div>
+            <div class="widget-controls"><input id="graph-data-input" class="graph-expression" type="text" placeholder="0,1; 1,2; 2,4" aria-label="Graph data points"><input id="graph-data-name" type="text" placeholder="Data set name" aria-label="Data set name"><button id="graph-add-data" class="ui-button" type="button">Add points</button></div>
+          </details>
+        </div>
+        <div id="graph-preview-panel">
+          <div class="graph-floating-actions"><button id="graph-close" class="ui-button graph-close-button" type="button" data-dialog-close aria-label="Close graph editor" title="Close graph editor">×</button><button class="ui-button primary-button" id="graph-save" type="submit">Add to Note</button></div>
+          <div class="graph-zoom-bar" aria-label="Graph zoom"><button id="graph-zoom-out" class="ui-button graph-icon-button" type="button" aria-label="Zoom out" title="Zoom out">−</button><button id="graph-zoom-in" class="ui-button graph-icon-button" type="button" aria-label="Zoom in" title="Zoom in">+</button></div>
+          <canvas id="graph-preview" width="1000" height="650" aria-label="Interactive graph preview"></canvas>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="number-line-dialog" class="number-line-dialog" aria-labelledby="number-line-title">
+    <form id="number-line-form">
+      <h2 id="number-line-title" class="sr-only">Insert Number Line</h2>
+      <div class="number-line-layout">
+        <aside id="number-line-panel">
+          <div class="number-line-type-options" role="group" aria-label="Number line type">
+            <button type="button" class="ui-button number-line-type-choice" data-number-line-mode="basic" aria-pressed="true">Basic Number Line</button>
+            <button type="button" class="ui-button number-line-type-choice" data-number-line-mode="inequality" aria-pressed="false">Inequality Number Line</button>
+          </div>
+          <label>Lower limit<input id="number-line-lower" type="number" step="any" value="-5" aria-label="Lower limit"></label>
+          <label>Upper limit<input id="number-line-upper" type="number" step="any" value="5" aria-label="Upper limit"></label>
+          <label class="settings-check"><input id="number-line-extend-left" type="checkbox"><span class="setting-copy"><strong>Extend left to −∞</strong></span></label>
+          <label class="settings-check"><input id="number-line-extend-right" type="checkbox"><span class="setting-copy"><strong>Extend right to +∞</strong></span></label>
+          <div id="number-line-inequality-controls" hidden>
+            <label for="number-line-inequality-input">Inequality</label>
+            <math-field id="number-line-inequality-input" class="number-line-inequality-math" math-virtual-keyboard-policy="manual" smart-mode aria-label="Inequality, for example x greater than 10"></math-field>
+            <label>Boundary value<input id="number-line-boundary" type="number" step="any" value="0" aria-label="Boundary value"></label>
+            <fieldset>
+              <legend>Endpoint</legend>
+              <label><input type="radio" name="number-line-endpoint" value="open"> Open endpoint</label>
+              <label><input type="radio" name="number-line-endpoint" value="closed" checked> Closed endpoint</label>
+            </fieldset>
+            <fieldset>
+              <legend>Shaded direction</legend>
+              <label><input type="radio" name="number-line-direction" value="right" checked> To the right (≥)</label>
+              <label><input type="radio" name="number-line-direction" value="left"> To the left (≤)</label>
+            </fieldset>
+          </div>
+          <label>Tick interval<select id="number-line-tick" aria-label="Tick interval">
+            <option value="auto">Auto</option>
+            <option value="0.5">0.5</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="5">5</option>
+            <option value="10">10</option>
+          </select></label>
+          <div id="number-line-feedback" class="widget-message" role="status" aria-live="polite"></div>
+          <p class="widget-note">Drag the boundary or a finite endpoint in the preview to adjust it. Values snap to the tick interval.</p>
+        </aside>
+        <div id="number-line-preview-panel">
+          <div class="number-line-floating-actions">
+            <button id="number-line-close" class="ui-button graph-close-button" type="button" aria-label="Close number line" title="Close number line">×</button>
+            <button id="number-line-insert" class="ui-button primary-button" type="button">Add to Note</button>
+          </div>
+          <canvas id="number-line-preview" width="900" height="300" aria-label="Number line preview"></canvas>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="statistics-chooser-dialog" class="statistics-chooser-dialog" aria-labelledby="statistics-chooser-title">
+    <div class="statistics-type-picker">
+      <h2 id="statistics-chooser-title">New Statistics</h2>
+      <div class="statistics-type-picker-body">
+        <div class="statistics-type-options" role="listbox" aria-label="Choose how to enter data">
+          <button type="button" class="statistics-type-choice selected" data-stats-mode="table" aria-selected="true"><strong>Table</strong><small>Set class intervals, then enter frequencies</small></button>
+          <button type="button" class="statistics-type-choice" data-stats-mode="values" aria-selected="false"><strong>Values</strong><small>Enter raw data and organize it</small></button>
+        </div>
+        <div class="statistics-type-preview">
+          <div data-stats-preview="table">
+            <table class="statistics-table statistics-choice-table" aria-hidden="true">
+              <thead><tr><th>Class</th><th>Frequency</th></tr></thead>
+              <tbody>
+                <tr><td>0–10</td><td>2</td></tr>
+                <tr><td>10–20</td><td>3</td></tr>
+                <tr><td>20–30</td><td>5</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div data-stats-preview="values" hidden>
+            <div class="statistics-values-grid" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span><span>24</span><span>25</span><span>26</span><span>27</span><span>28</span><span>29</span><span>30</span><span>31</span><span>32</span><span>33</span><span>34</span><span>35</span><span>36</span></div>
+          </div>
+          <p id="statistics-chooser-description">Set clean class intervals, then fill in each frequency.</p>
+        </div>
+      </div>
+      <footer><button id="statistics-chooser-cancel" class="ui-button danger-button" type="button">Cancel</button><button id="statistics-chooser-choose" class="ui-button primary-button" type="button">Choose</button></footer>
+    </div>
+  </dialog>
+  <dialog id="statistics-dialog" class="statistics-dialog" aria-labelledby="statistics-title">
+    <form id="statistics-form">
+      <h2 id="statistics-title" class="sr-only">Statistics</h2>
+      <div class="statistics-layout">
+        <aside id="statistics-panel">
+          <section class="stat-step" data-stats-step="table-input" hidden>
+            <h3>Class intervals</h3>
+            <label>Starting value<input id="statistics-start" type="number" step="any" aria-label="Starting value"></label>
+            <label>Ending value<input id="statistics-end" type="number" step="any" aria-label="Ending value"></label>
+            <label>Class interval<input id="statistics-interval" type="number" step="any" min="0" aria-label="Class interval"></label>
+            <div id="statistics-table-feedback" class="widget-message" role="status" aria-live="polite"></div>
+            <button id="statistics-generate" class="ui-button primary-button" type="button">Generate classes</button>
+            <p class="widget-note">Classes are fixed once generated. If the range does not divide evenly, the last class is shorter so the full range is covered.</p>
+          </section>
+
+          <section class="stat-step" data-stats-step="table-result" hidden>
+            <h3>Frequencies</h3>
+            <p class="widget-note">Enter a frequency for every class. Zero is a valid frequency; class labels cannot be edited.</p>
+            <div id="statistics-complete-note" class="widget-message" role="status" aria-live="polite">Enter a frequency for every class to enable the calculated columns.</div>
+            <fieldset id="statistics-columns" disabled>
+              <legend>Calculated columns</legend>
+              <label class="settings-check"><input type="checkbox" data-stats-column="midpoint" checked><span class="setting-copy"><strong>Midpoint</strong></span></label>
+              <label class="settings-check"><input type="checkbox" data-stats-column="cumulative"><span class="setting-copy"><strong>Cumulative frequency</strong></span></label>
+              <label class="settings-check"><input type="checkbox" data-stats-column="stepDeviation"><span class="setting-copy"><strong>Step deviation</strong></span></label>
+              <label class="settings-check"><input type="checkbox" data-stats-column="fd"><span class="setting-copy"><strong>F·D</strong></span></label>
+            </fieldset>
+            <h3>Chart</h3>
+            <label>Chart type<select id="statistics-chart-type" aria-label="Chart type">
+              <option value="histogram">Histogram</option>
+              <option value="polygon">Frequency polygon</option>
+              <option value="ogive">Ogive</option>
+              <option value="curve">Frequency curve</option>
+            </select></label>
+            <div class="widget-controls"><button id="statistics-show-chart" class="ui-button" type="button">Preview chart</button><button id="statistics-show-table" class="ui-button" type="button">Show table</button></div>
+          </section>
+
+          <section class="stat-step" data-stats-step="values-input" hidden>
+            <h3>Raw values</h3>
+            <label class="statistics-data-label" for="statistics-data-input">Data</label>
+            <textarea id="statistics-data-input" rows="9" placeholder="One value per line, or comma-separated — e.g. 2, 4, 4, 6, 9"></textarea>
+            <div id="statistics-values-feedback" class="widget-message" role="status" aria-live="polite"></div>
+            <button id="statistics-organize" class="ui-button primary-button" type="button">Organize values</button>
+          </section>
+
+          <section class="stat-step" data-stats-step="values-result" hidden>
+            <h3>Organized data</h3>
+            <div id="statistics-summary" class="statistics-summary" aria-live="polite"></div>
+            <fieldset id="statistics-values-mode">
+              <legend>Table grouping</legend>
+              <label><input type="radio" name="statistics-grouping" value="ungrouped" checked> Ungrouped values</label>
+              <label><input type="radio" name="statistics-grouping" value="grouped"> Grouped classes</label>
+              <label id="statistics-group-interval-row" hidden>Class interval<input id="statistics-group-interval" type="number" step="any" min="0" aria-label="Class interval for grouping"></label>
+            </fieldset>
+            <fieldset id="statistics-values-columns">
+              <legend>Calculated columns</legend>
+              <label class="settings-check"><input type="checkbox" data-stats-column="midpoint" checked><span class="setting-copy"><strong>Midpoint</strong></span></label>
+              <label class="settings-check"><input type="checkbox" data-stats-column="cumulative"><span class="setting-copy"><strong>Cumulative frequency</strong></span></label>
+              <label class="settings-check"><input type="checkbox" data-stats-column="stepDeviation"><span class="setting-copy"><strong>Step deviation</strong></span></label>
+              <label class="settings-check"><input type="checkbox" data-stats-column="fd"><span class="setting-copy"><strong>F·D</strong></span></label>
+            </fieldset>
+            <label>Chart type<select id="statistics-values-chart-type" aria-label="Chart type for values">
+              <option value="bar">Bar diagram</option>
+              <option value="pie">Pie chart</option>
+              <option value="histogram">Histogram</option>
+              <option value="polygon">Frequency polygon</option>
+              <option value="ogive">Ogive</option>
+              <option value="curve">Frequency curve</option>
+            </select></label>
+            <div class="widget-controls"><button id="statistics-create-table" class="ui-button" type="button">Create table</button><button id="statistics-create-chart" class="ui-button" type="button">Create chart</button></div>
+          </section>
+        </aside>
+        <div id="statistics-preview-panel">
+          <button id="statistics-back" class="ui-button statistics-back-button" type="button" aria-label="Back" title="Back">← Back</button>
+          <div class="statistics-floating-actions">
+            <button id="statistics-close" class="ui-button graph-close-button danger-button" type="button" aria-label="Close statistics" title="Close statistics">×</button>
+            <button id="statistics-add" class="ui-button primary-button" type="button" disabled>Add to Note</button>
+          </div>
+          <div id="statistics-preview">
+            <div id="statistics-table-wrap"></div>
+            <canvas id="statistics-chart" width="1000" height="650" aria-label="Statistics chart preview" hidden></canvas>
+            <p id="statistics-empty-preview" class="widget-note">Choose Table or Values to begin.</p>
+          </div>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="auto-draw-dialog" aria-labelledby="auto-draw-title">
+    <form id="auto-draw-form">
+      <div class="auto-draw-heading"><button id="auto-draw-cancel" class="ui-button" type="button" data-dialog-close aria-label="Close Auto Draw">×</button><h2 id="auto-draw-title">Auto Draw</h2><button class="ui-button primary-button" type="submit">Add to Drawing</button></div>
+      <div id="auto-draw-layout">
+       <div id="auto-draw-preview-panel"><div class="widget-note">Live preview</div><svg id="auto-draw-preview" viewBox="0 0 1000 600" aria-label="Auto Draw shape preview"></svg></div>
+       <div id="auto-draw-input-panel">
+      <div id="auto-shape-catalog" aria-label="Choose a shape">
+        <section><h3>Triangles</h3><div><button type="button" data-shape-type="triangle">Triangle</button><button type="button" data-shape-type="right-triangle">Right triangle</button><button type="button" data-shape-type="isosceles">Isosceles</button><button type="button" data-shape-type="equilateral">Equilateral</button><button type="button" data-shape-type="obtuse-triangle">Obtuse</button></div></section>
+        <section><h3>Quadrilaterals</h3><div><button type="button" data-shape-type="rectangle">Rectangle</button><button type="button" data-shape-type="square">Square</button><button type="button" data-shape-type="parallelogram">Parallelogram</button><button type="button" data-shape-type="rhombus">Rhombus</button></div></section>
+        <section><h3>Circles</h3><div><button type="button" data-shape-type="circle">Circle</button></div></section>
+        <section><h3>Polygons</h3><div><button type="button" data-shape-type="regular-polygon">Regular polygon</button></div></section>
+      </div>
+          <div id="auto-shape-details" hidden>
+          <button id="auto-shape-back" class="ui-button" type="button">‹ All shapes</button>
+          <div id="auto-shape-row">
+        <label for="auto-shape-type" class="solve-label">Shape</label>
+        <select id="auto-shape-type">
+          <option value="circle">Circle</option>
+          <option value="rectangle">Rectangle</option>
+          <option value="square">Square</option>
+          <option value="parallelogram">Parallelogram</option>
+          <option value="rhombus">Rhombus</option>
+          <option value="triangle">Triangle</option>
+          <option value="isosceles">Isosceles triangle</option>
+          <option value="right-triangle">Right triangle</option>
+          <option value="obtuse-triangle">Obtuse triangle</option>
+          <option value="equilateral">Equilateral triangle</option>
+          <option value="regular-polygon">Regular polygon (5–10 sides)</option>
+        </select>
+        <label id="auto-polygon-count-row" for="auto-polygon-count" class="solve-label" hidden>Sides <input id="auto-polygon-count" type="number" min="5" max="10" step="1" value="5"></label>
+      </div>
+      <div id="auto-unit-row">
+        <label>Length unit<select id="auto-length-unit"><option value="cm">cm</option><option value="m">m</option><option value="km">km</option><option value="mm">mm</option><option value="in">inches</option><option value="ft">feet</option></select></label>
+        <label>Area unit<select id="auto-area-unit"><option value="cm²">cm²</option><option value="m²">m²</option><option value="km²">km²</option><option value="mm²">mm²</option><option value="in²">in²</option><option value="ft²">ft²</option></select></label>
+        <label>Angle unit<select id="auto-angle-unit"><option value="degrees">Degrees</option><option value="radians">Radians</option><option value="gradians">Gradians</option></select></label>
+      </div>
+      <div id="auto-draw-help"></div>
+      <label id="auto-show-height-control" class="draw-helper" hidden><input id="auto-show-height" type="checkbox"> Show the height / altitude in the diagram</label>
+      <div id="auto-spec-fields">
+        <label data-auto-field="sideA">Side A<input data-auto-spec="sideA" type="text" placeholder="e.g. 8 cm"></label>
+        <label data-auto-field="sideB">Side B<input data-auto-spec="sideB" type="text" placeholder="e.g. 6 cm"></label>
+        <label data-auto-field="sideC">Side C<input data-auto-spec="sideC" type="text" placeholder="e.g. 10 cm"></label>
+        <label data-auto-field="base">Base<input data-auto-spec="base" type="text" placeholder="e.g. 8 cm"></label>
+        <label data-auto-field="height">Height<input data-auto-spec="height" type="text" placeholder="e.g. 6 cm"></label>
+        <label data-auto-field="hypotenuse">Hypotenuse<input data-auto-spec="hypotenuse" type="text" placeholder="e.g. 10 cm"></label>
+        <label data-auto-field="radius">Radius<input data-auto-spec="radius" type="text" placeholder="e.g. 5 cm or r"></label>
+        <label data-auto-field="circumference">Circumference<input data-auto-spec="circumference" type="text" placeholder="e.g. 31.4 cm"></label>
+        <label data-auto-field="area">Area<input data-auto-spec="area" type="text" placeholder="e.g. 24 cm²"></label>
+        <label data-auto-field="perimeter">Perimeter<input data-auto-spec="perimeter" type="text" placeholder="e.g. 28 cm"></label>
+        <label data-auto-field="angleA">Angle A<input data-auto-spec="angleA" type="text" placeholder="e.g. 90°"></label>
+        <label data-auto-field="angleB">Angle B<input data-auto-spec="angleB" type="text" placeholder="e.g. 45°"></label>
+        <label data-auto-field="angleC">Angle C<input data-auto-spec="angleC" type="text" placeholder="e.g. 45°"></label>
+        <label data-auto-field="apothem">Apothem<input data-auto-spec="apothem" type="text" placeholder="Regular polygon only"></label>
+      </div>
+      <div id="auto-draw-feedback" role="status" aria-live="polite"></div>
+          </div>
+       </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="auto-draw-chooser-dialog" class="auto-draw-chooser-dialog" aria-labelledby="auto-draw-chooser-title">
+    <div class="auto-draw-type-picker">
+      <h2 id="auto-draw-chooser-title">New Auto Draw</h2>
+      <div class="auto-draw-type-picker-body">
+        <div class="auto-draw-type-options-wrap">
+          <input id="auto-draw-shape-search" class="auto-draw-shape-search" type="search" placeholder="Search shapes" aria-label="Search shapes" hidden>
+          <div id="auto-draw-chooser-options" class="auto-draw-type-options" role="listbox" aria-label="Choose a shape category"></div>
+        </div>
+        <div class="auto-draw-type-preview">
+          <div id="auto-draw-chooser-preview" class="auto-draw-chooser-preview" aria-hidden="true"></div>
+          <p id="auto-draw-chooser-description"></p>
+        </div>
+      </div>
+      <footer>
+        <button id="auto-draw-chooser-back" class="ui-button" type="button" hidden>Back</button>
+        <button id="auto-draw-chooser-cancel" class="ui-button danger-button" type="button">Cancel</button>
+        <button id="auto-draw-chooser-choose" class="ui-button primary-button" type="button">Choose</button>
+      </footer>
+    </div>
+  </dialog>
+  <dialog id="auto-draw-workspace-dialog" class="auto-draw-workspace-dialog" aria-labelledby="auto-draw-workspace-title">
+    <form id="auto-draw-workspace-form">
+      <div class="auto-draw-workspace-layout">
+        <aside id="auto-draw-workspace-sidebar" aria-label="Auto Draw dimensions and controls">
+          <div id="auto-draw-sidebar-top">
+            <label class="auto-draw-control"><span>Labels</span>
+              <select id="auto-draw-label-set" aria-label="Variable label set">
+                <option value="ABCD">A, B, C, D…</option>
+                <option value="xyz">x, y, z…</option>
+                <option value="abcd">a, b, c, d…</option>
+                <option value="PQRS">P, Q, R, S…</option>
+                <option value="XYZ">X, Y, Z…</option>
+              </select>
+            </label>
+            <label class="auto-draw-control"><span>Units</span>
+              <select id="auto-draw-length-unit" aria-label="Length unit">
+                <option value="mm">mm</option><option value="cm" selected>cm</option><option value="m">m</option><option value="km">km</option>
+                <option value="in">inches</option><option value="ft">feet</option>
+              </select>
+            </label>
+          </div>
+          <div id="auto-draw-shape-summary"><strong id="auto-draw-shape-name">Choose a shape</strong><span id="auto-draw-shape-category"></span></div>
+          <div id="auto-draw-dimension-fields" aria-label="Measurements"></div>
+          <div id="auto-draw-measurements" class="auto-draw-measurements" aria-live="polite"></div>
+          <div id="auto-draw-sidebar-footer">
+            <button id="auto-draw-settings-toggle" type="button" aria-label="Drawing settings" aria-expanded="false" title="Drawing settings">⚙</button>
+            <div id="auto-draw-settings-menu" hidden>
+              <fieldset id="auto-draw-label-controls">
+                <legend>Labels</legend>
+                <label class="settings-check"><input id="auto-draw-show-vertex" type="checkbox" checked><span class="setting-copy"><strong>Vertex labels</strong></span></label>
+                <label class="settings-check" id="auto-draw-side-label-row"><input id="auto-draw-show-side" type="checkbox"><span class="setting-copy"><strong>Side length labels</strong></span></label>
+                <label class="settings-check" id="auto-draw-angle-label-row"><input id="auto-draw-show-angle" type="checkbox"><span class="setting-copy"><strong>Angle degree labels</strong></span></label>
+                <p id="auto-draw-label-limit-note" class="widget-note" hidden>Side and angle labels are available when there is exactly one shape tab.</p>
+              </fieldset>
+              <label class="auto-draw-control"><span>Area unit</span>
+                <select id="auto-draw-area-unit" aria-label="Area unit">
+                  <option value="mm²">mm²</option><option value="cm²" selected>cm²</option><option value="m²">m²</option><option value="km²">km²</option>
+                  <option value="in²">in²</option><option value="ft²">ft²</option>
+                </select>
+              </label>
+              <label class="auto-draw-snap-toggle"><input id="auto-draw-snap-setting" type="checkbox" checked> Snap to vertices/intersections</label>
+            </div>
+          </div>
+        </aside>
+        <div id="auto-draw-workspace-main">
+          <div id="auto-draw-tabs-bar">
+            <button id="auto-draw-new-tab" class="ui-button" type="button" aria-label="New shape tab" title="New shape tab">+</button>
+            <div id="auto-draw-tabs" role="tablist" aria-label="Shape tabs"></div>
+            <span id="auto-draw-tab-limit" class="widget-note" hidden>Maximum 10 shape tabs.</span>
+            <div class="auto-draw-tab-actions" aria-label="Auto Draw actions">
+              <button id="auto-draw-workspace-close" class="ui-button danger-button auto-draw-tab-strip-close" type="button" aria-label="Close Auto Draw" title="Close Auto Draw">×</button>
+              <button id="auto-draw-add-note" class="ui-button primary-button" type="button">Add to Note</button>
+            </div>
+          </div>
+          <div id="auto-draw-canvas-wrap">
+            <svg id="auto-draw-canvas" viewBox="0 0 1000 600" aria-label="Auto Draw shared canvas"></svg>
+            <div id="auto-draw-label-layer" aria-hidden="true"></div>
+            <div class="auto-draw-zoom-controls" aria-label="Canvas zoom controls">
+              <button id="auto-draw-zoom-out" class="ui-button" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+              <output id="auto-draw-zoom-value" for="auto-draw-zoom-out auto-draw-zoom-in">100%</output>
+              <button id="auto-draw-zoom-in" class="ui-button" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+              <button id="auto-draw-zoom-fit" class="ui-button" type="button" aria-label="Fit shapes to canvas" title="Fit shapes to canvas">Fit</button>
+            </div>
+            <div id="auto-draw-empty" class="auto-draw-empty">Choose a shape to start.</div>
+            <div id="auto-draw-error" class="auto-draw-error" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="quick-graph-popup" class="quick-graph-popup" role="dialog" aria-modal="true" aria-label="Quick graph" hidden>
+    <div class="quick-graph-card">
+      <button id="quick-graph-close" class="quick-graph-close" type="button" aria-label="Close quick graph" title="Close">×</button>
+      <canvas id="quick-graph-canvas" aria-label="Quick graph of the selected line"></canvas>
+      <div class="quick-graph-controls" aria-label="Zoom">
+        <button id="quick-graph-zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="quick-graph-zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="catalyst-sting" class="catalyst-sting" aria-label="Catalyst animation">
+    <video id="catalyst-sting-video" class="sting-video" src="assets/catalyst-sting.mp4" muted playsinline preload="metadata" aria-label="Catalyst logo animation"></video>
+  </dialog>
+
+  <script src="src/notepad/line-numbers.js?v=20261218-gutter1"></script>
+  <script src="src/app/main.js?v=20261218-graph-letters1"></script>
+  <script src="src/notepad/search.js?v=20261218-find2"></script>
+</body>
+</html>

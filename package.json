@@ -1,0 +1,27 @@
+{
+  "name": "math-notepad",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static browser-based math notepad",
+  "scripts": {
+    "dev": "vite app --host 127.0.0.1",
+    "build:glisse": "vite build --config tools/vite.glisse.config.mjs",
+    "test:autosolve": "node --test tests/math-engine.test.cjs tests/mathlive-adapter.test.cjs",
+    "test:autosolve:e2e": "playwright test -c playwright.config.cjs",
+    "test": "node --test tests/math-engine.test.cjs tests/mathlive-adapter.test.cjs tests/geometry-engine.test.cjs tests/graph-line.test.cjs tests/statistics-engine.test.cjs tests/number-line.test.cjs tests/auto-draw-engine.test.cjs"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@cortex-js/compute-engine": "github:cortex-js/compute-engine",
+    "glisse": "^1.0.2",
+    "lucide-react": "^1.78.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.1"
+  },
+  "devDependencies": {
+    "@google/gemini-cli": "^0.72.0",
+    "@opencode/cli": "^2.4.5",
+    "@playwright/test": "^1.65.2"
+  }
+}
