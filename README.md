@@ -54,6 +54,11 @@ skills/     OpenCode skills used while developing
 tools/      optional build tooling
 ```
 
+## Contributors
+
+- **Shauoji** ([@loopotie](https://github.com/loopotie)) - creator, design and development
+- **OpenCode** - AI coding agent that pairs on development
+
 ## License
 
 MIT - see [LICENSE](LICENSE).
