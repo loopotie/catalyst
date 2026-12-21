@@ -63,3 +63,15 @@ MIT - see [LICENSE](LICENSE).
 - Your notes, folders, settings and variables are stored **locally in your browser**.
 - Third-party credits are in `docs/THIRD_PARTY_NOTICES.md` and inside the app's About page.
 - The active Auto Solve engine is the **Radon Engine**, built on the CortexJS Compute Engine.
+
+---
+
+## A note from the developer
+
+Hi, I'm Shauoji, a 16-year-old student. I ran into a problem one day while doing my physics homework: I couldn't find a good mathematics notepad. I realised that most tools for math notes are mostly graphers, have a very old and ugly UI, or don't have the tools I need. That's why I created Catalyst, with the help of OpenCode. Yes, it's vibe coded, but it solves most of my problems and I'm happy with it.
+
+Catalyst is for people looking for a math notepad that doesn't require LaTeX - something that works mostly like a basic paper notepad, but for a keyboard. My favourite feature is Auto Solve, which solves your math line by line, easily.
+
+It's only me and OpenCode working on it. I hope one day it helps other students too 😭 - and if hardcore coders would like to help, I'd be very happy.
+
+**Contact me:** shauoji@gmail.com
