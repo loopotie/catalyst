@@ -236,6 +236,8 @@ Move a slider and the curve updates immediately. Drag a row to reorder, and use 
 
 ## 5. Auto-Draw
 
+> **Temporarily hidden in this beta.** The Auto-Draw button is removed from the left rail for now; the feature will return in a later update. Everything below describes it when it is available.
+
 Open Auto-Draw with the **sparkles** button in the left rail.
 
 ![Auto Draw chooser](manual-assets/autodraw-chooser.png)

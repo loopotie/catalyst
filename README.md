@@ -14,7 +14,7 @@ A keyboard-first math workbench for students. Write math like a notepad, get exa
 - **Statistics tables** - `=INSERT(statistics)` walks you through a grouped-frequency table with live `x_i`, `u_i`, `f_i u_i`, `f_i x_i` and totals.
 - **Grapher** - explicit `y = f(x)`, `x = g(y)`, implicit curves, inequalities with shading, data points, parameter sliders and arbitrary letters (`a = 2b + 1`, `v = u + at`).
 - **Quick Graph** - graph any note line from its line number; `=`/`-` zoom, `Space`/`Esc` close.
-- **Auto-Draw and drawing tools** - geometric shapes and freehand diagrams inserted as widgets.
+- **Auto-Draw and drawing tools** - geometric shapes and freehand diagrams inserted as widgets (Auto-Draw is temporarily hidden in this beta).
 - **Number line**, **statistics workspace**, **settings**, **import/export** (TeX).
 - **Touch-first layout** - MathLive keyboard on touch devices, graph on top and input at the bottom on phones, full-screen settings, one note card per row.
 
