@@ -23,5 +23,6 @@
     "@google/gemini-cli": "^0.72.0",
     "@opencode/cli": "^2.4.5",
     "@playwright/test": "^1.65.2"
-  }
+  },
+  "license": "MIT"
 }

@@ -54,6 +54,10 @@ skills/     OpenCode skills used while developing
 tools/      optional build tooling
 ```
 
+## License
+
+MIT - see [LICENSE](LICENSE).
+
 ## Notes
 
 - Your notes, folders, settings and variables are stored **locally in your browser**.
