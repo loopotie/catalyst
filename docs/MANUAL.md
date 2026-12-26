@@ -198,7 +198,7 @@ After the last question the table is inserted into the note:
 The bottom panel has these tabs:
 - **LaTeX** - the source of every row. Click a row number to jump the caret to that line, hover a row to **Copy** its LaTeX, or use **Copy all** for the whole note.
 - **Graph** - graph output.
-- **Auto Solve** - the REPL (see below).
+- **Calculator** - the REPL (see below).
 - **Variables** - every active definition, with where it is used.
 - **Console** - the audit log of errors, warnings and events for this note.
 - **Functions** - note-defined functions. Click a line to jump to its graph expression; invalid lines show a **WARN** badge explaining why.
@@ -207,7 +207,7 @@ Press **`Control + J`** to show or hide the panel. Close it with the **>_** cons
 
 #### Auto Solve REPL
 
-The **Auto Solve** tab is a mini calculator pinned to the bottom of the panel. The math input sits at the top, results stack at the bottom with the newest at the very bottom, and the **deg/rad** switch is on the right of the header.
+The **Calculator** tab is a mini calculator pinned to the bottom of the panel. The math input sits at the top, results stack at the bottom with the newest at the very bottom, and the **deg/rad** switch is on the right of the header.
 
 **How to use:**
 1. Click the math input at the top (it starts with `>`).
