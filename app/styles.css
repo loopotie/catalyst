@@ -2815,7 +2815,7 @@ math-field#equations { font-size:clamp(11.52px,1.92vw,20.48px)!important; }
 .repl-angle { display: inline-flex; border: 1px solid #34363a; border-radius: 6px; overflow: hidden; }
 .repl-angle-button { border: 0; background: transparent; color: #9da3ac; padding: 4px 12px; font: 13px system-ui; cursor: pointer; }
 .repl-angle-button[aria-pressed="true"] { background: #2d3035; color: #fff; }
-.repl-count { color: #8c929b; font: 13px system-ui; }
+.repl-count { color: #8c929b; font: 13px system-ui; margin-left: auto; flex: none; white-space: nowrap; }
 .repl-clear-button { flex: none; border: 1px solid #34363a; border-radius: 6px; background: transparent; color: #9da3ac; padding: 3px 9px; font: 12px system-ui; cursor: pointer; }
 .repl-clear-button:hover { background: #232529; color: #fff; }
 .repl-angle-button:focus-visible, .repl-clear-button:focus-visible, .repl-action-button:focus-visible,

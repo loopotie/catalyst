@@ -3205,7 +3205,7 @@
           const rightGroup = document.createElement('div');
           rightGroup.className = 'repl-header-right';
           rightGroup.append(clearButton, angleGroup);
-          header.append(count, rightGroup);
+          header.append(rightGroup);
           const history = document.createElement('div');
           history.className = 'repl-history';
           history.setAttribute('role', 'log');
@@ -3223,7 +3223,7 @@
           input.setAttribute('virtual-keyboard-mode', 'off');
           input.setAttribute('smart-mode', '');
           input.setAttribute('placeholder', '\\text{Type math…}');
-          form.append(prompt, input);
+          form.append(prompt, input, count);
           form.addEventListener('submit', event => { event.preventDefault(); void submitRepl(view, input); });
           const moveReplCaretToEnd = () => {
             try { input.focus(); input.position = input.lastOffset; } catch (_) {}
