@@ -307,7 +307,7 @@
           <div class="settings-card-group">
             <section class="settings-page settings-card" data-settings-page="general">
               <label><span class="setting-copy"><strong>View</strong><small>Choose how many editor controls are shown.</small></span><select id="view-mode"><option value="simple">Simple</option><option value="advanced">Advanced</option></select></label>
-              <details class="settings-submenu"><summary>Keyboard shortcuts</summary><div><span>Control+/ — switch between math and normal writing</span><span>Command+S — save immediately</span><span>Command+Shift+S — export a TeX file</span><span>Command+Shift+O — import a TeX or text file</span></div></details>
+              <details class="settings-submenu"><summary>Keyboard shortcuts</summary><div><span>Control+Space — open the command palette to insert math symbols and functions</span><span>Control+/ — switch between math and normal writing</span><span>Command+S — save immediately</span><span>Command+Shift+S — export a TeX file</span><span>Command+Shift+O — import a TeX or text file</span></div></details>
             </section>
           </div>
           <div class="settings-card-group">
@@ -438,6 +438,22 @@
       </section>
     </form>
   </dialog>
+<dialog id="command-palette" aria-label="Command palette" aria-modal="true">
+  <form id="command-palette-form">
+    <div class="palette-header">
+      <h2 id="command-palette-title">Command palette</h2>
+      <button type="button" class="dialog-close" aria-label="Close command palette">×</button>
+    </div>
+    <div class="palette-search-wrap">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="palette-search-icon"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="command-palette-search" type="search" placeholder="Type a command — d/dx, sqrt, integral, alpha…" aria-label="Search commands" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div id="command-palette-list" role="listbox" aria-label="Commands"></div>
+    <div class="palette-footer">
+      <span id="command-palette-hint">↑/↓ navigate · Enter to insert · Esc to close · Ctrl+Space to reopen</span>
+    </div>
+  </form>
+</dialog>
   <dialog id="draw-dialog" class="draw-dialog" aria-labelledby="draw-title">
     <h2 id="draw-title" class="sr-only">Manual Draw</h2>
     <form id="draw-form">
