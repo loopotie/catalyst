@@ -93,9 +93,28 @@ From left to right:
 | `Enter` | New row / confirm |
 | `Space` | Answer the active statistics question |
 | `Control + /` | Switch between math and normal writing |
+| `Control + Space` | Open the command palette to insert symbols and functions |
 | `Command/Ctrl + S` | Save immediately |
 | `Command/Ctrl + Shift + S` | Export the note as TeX |
 | `Command/Ctrl + Shift + O` | Import a TeX or text file |
+
+### Command palette
+
+Press **`Control + Space`** to open the command palette, a Spotlight-style inserter for math symbols and functions. Type to filter the list, use **↑/↓** to navigate, and press **Enter** to insert the selected command at the caret. Press **Esc** to close, or `Control + Space` again to toggle it.
+
+The palette includes:
+
+- **Calculus**: `d/dx`, second derivative, partial derivative, indefinite and definite integrals, limits, summation, product
+- **Arithmetic**: square/cube/nth root, powers, subscripts, fractions
+- **Relations**: `≤`, `≥`, `≠`, `≈`, `∝`, `∞`, `±`
+- **Logic & sets**: `∈`, `∉`, `⊂`, `⊆`, `∪`, `∩`, `∅`, `∀`, `∃`, `∴`
+- **Functions**: `sin`, `cos`, `tan`, `ln`, `log`, exponential
+- **Greek**: `α`, `β`, `θ`, `λ`, `π`, `σ`, `φ`, and capitals `Δ`, `Σ`, `Ω`
+- **Arrows**: `→`, `⇒`, `⇔`, `↦`, `↔`
+- **Brackets**: parentheses, brackets, braces, auto-size `\left( \right)`
+- **Misc**: degree `°`, dots `…`, factorial `!`, percent `%`
+
+Each item shows the LaTeX it will insert, so you can pick exotic signs without writing LaTeX by hand. Inserted symbols land at the caret and Auto Solve runs on the next `==` as usual.
 
 ---
 

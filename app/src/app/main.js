@@ -266,6 +266,193 @@
         } catch (error) {
           console.error('Could not install the Catalyst Auto Solve menu item.', error);
         }
+
+        // ---- Command palette (Ctrl+Space / Meta+Space) ----
+        // Spotlight-style inserter for math symbols and functions. Opens over
+        // the editor, filters as you type, and inserts the chosen LaTeX at the
+        // caret before returning focus to the notepad.
+        const commandPalette = document.querySelector('#command-palette');
+        const commandPaletteSearch = document.querySelector('#command-palette-search');
+        const commandPaletteList = document.querySelector('#command-palette-list');
+        const commandPaletteClose = commandPalette?.querySelector('.dialog-close');
+        let commandPaletteActive = -1;
+        let commandPaletteItems = []; // { element, latex }
+
+        const COMMANDS = [
+          // Calculus
+          { key: 'd/dx', label: 'Derivative with respect to x', latex: '\\frac{d}{dx}', category: 'Calculus', keywords: 'derivative ddx diff differential' },
+          { key: 'd²/dx²', label: 'Second derivative', latex: '\\frac{d^2}{dx^2}', category: 'Calculus', keywords: 'second derivative ddx diff' },
+          { key: '∂/∂x', label: 'Partial derivative', latex: '\\frac{\\partial}{\\partial x}', category: 'Calculus', keywords: 'partial derivative del' },
+          { key: '∫', label: 'Indefinite integral', latex: '\\int', category: 'Calculus', keywords: 'integral integrate antiderivative' },
+          { key: '∫ₐᵇ', label: 'Definite integral', latex: '\\int_{a}^{b}', category: 'Calculus', keywords: 'definite integral bounds limits' },
+          { key: 'lim', label: 'Limit', latex: '\\lim_{x \\to}', category: 'Calculus', keywords: 'limit lim tends to approach' },
+          { key: '∑', label: 'Summation', latex: '\\sum_{n=}', category: 'Calculus', keywords: 'sum sigma summation' },
+          { key: '∏', label: 'Product', latex: '\\prod_{n=}', category: 'Calculus', keywords: 'product pi product' },
+          // Roots & powers
+          { key: '√', label: 'Square root', latex: '\\sqrt{}', category: 'Arithmetic', keywords: 'root sqrt radical' },
+          { key: '∛', label: 'Cube root', latex: '\\sqrt[3]{}', category: 'Arithmetic', keywords: 'cube root radical' },
+          { key: '√[n]', label: 'nth root', latex: '\\sqrt[n]{}', category: 'Arithmetic', keywords: 'nth root radical index' },
+          { key: 'xⁿ', label: 'Power / superscript', latex: '^{}', category: 'Arithmetic', keywords: 'power exponent superscript' },
+          { key: 'xₙ', label: 'Subscript', latex: '_{}', category: 'Arithmetic', keywords: 'subscript index' },
+          { key: 'a/b', label: 'Fraction', latex: '\\frac{}{}', category: 'Arithmetic', keywords: 'fraction divide over' },
+          // Relations
+          { key: '≤', label: 'Less than or equal', latex: '\\le', category: 'Relations', keywords: 'less than or equal at most' },
+          { key: '≥', label: 'Greater than or equal', latex: '\\ge', category: 'Relations', keywords: 'greater than or equal at least' },
+          { key: '≠', label: 'Not equal', latex: '\\ne', category: 'Relations', keywords: 'not equal neq' },
+          { key: '≈', label: 'Approximately', latex: '\\approx', category: 'Relations', keywords: 'approximately equal approx' },
+          { key: '∝', label: 'Proportional to', latex: '\\propto', category: 'Relations', keywords: 'proportional to' },
+          { key: '∞', label: 'Infinity', latex: '\\infty', category: 'Relations', keywords: 'infinity' },
+          { key: '±', label: 'Plus or minus', latex: '\\pm', category: 'Relations', keywords: 'plus minus' },
+          // Logic & sets
+          { key: '∈', label: 'Element of', latex: '\\in', category: 'Logic & sets', keywords: 'element of in set' },
+          { key: '∉', label: 'Not element of', latex: '\\notin', category: 'Logic & sets', keywords: 'not element of' },
+          { key: '⊂', label: 'Subset', latex: '\\subset', category: 'Logic & sets', keywords: 'subset' },
+          { key: '⊆', label: 'Subset or equal', latex: '\\subseteq', category: 'Logic & sets', keywords: 'subset or equal' },
+          { key: '∪', label: 'Union', latex: '\\cup', category: 'Logic & sets', keywords: 'union' },
+          { key: '∩', label: 'Intersection', latex: '\\cap', category: 'Logic & sets', keywords: 'intersection' },
+          { key: '∅', label: 'Empty set', latex: '\\emptyset', category: 'Logic & sets', keywords: 'empty set null' },
+          { key: '∀', label: 'For all', latex: '\\forall', category: 'Logic & sets', keywords: 'for all' },
+          { key: '∃', label: 'There exists', latex: '\\exists', category: 'Logic & sets', keywords: 'there exists' },
+          { key: '∴', label: 'Therefore', latex: '\\therefore', category: 'Logic & sets', keywords: 'therefore' },
+          // Functions
+          { key: 'sin', label: 'Sine', latex: '\\sin', category: 'Functions', keywords: 'sin sine trig' },
+          { key: 'cos', label: 'Cosine', latex: '\\cos', category: 'Functions', keywords: 'cos cosine trig' },
+          { key: 'tan', label: 'Tangent', latex: '\\tan', category: 'Functions', keywords: 'tan tangent trig' },
+          { key: 'ln', label: 'Natural log', latex: '\\ln', category: 'Functions', keywords: 'ln log natural log' },
+          { key: 'log', label: 'Logarithm', latex: '\\log', category: 'Functions', keywords: 'log logarithm' },
+          { key: 'eˣ', label: 'Exponential', latex: '\\exp{}', category: 'Functions', keywords: 'exp exponential e' },
+          // Greek
+          { key: 'α', label: 'Alpha', latex: '\\alpha', category: 'Greek', keywords: 'alpha greek' },
+          { key: 'β', label: 'Beta', latex: '\\beta', category: 'Greek', keywords: 'beta greek' },
+          { key: 'γ', label: 'Gamma', latex: '\\gamma', category: 'Greek', keywords: 'gamma greek' },
+          { key: 'δ', label: 'Delta', latex: '\\delta', category: 'Greek', keywords: 'delta greek' },
+          { key: 'θ', label: 'Theta', latex: '\\theta', category: 'Greek', keywords: 'theta greek' },
+          { key: 'λ', label: 'Lambda', latex: '\\lambda', category: 'Greek', keywords: 'lambda greek' },
+          { key: 'μ', label: 'Mu', latex: '\\mu', category: 'Greek', keywords: 'mu greek' },
+          { key: 'π', label: 'Pi', latex: '\\pi', category: 'Greek', keywords: 'pi greek' },
+          { key: 'σ', label: 'Sigma', latex: '\\sigma', category: 'Greek', keywords: 'sigma greek' },
+          { key: 'φ', label: 'Phi', latex: '\\phi', category: 'Greek', keywords: 'phi greek' },
+          { key: 'Δ', label: 'Capital Delta', latex: '\\Delta', category: 'Greek', keywords: 'delta capital greek' },
+          { key: 'Σ', label: 'Capital Sigma', latex: '\\Sigma', category: 'Greek', keywords: 'sigma capital greek' },
+          { key: 'Ω', label: 'Capital Omega', latex: '\\Omega', category: 'Greek', keywords: 'omega capital greek' },
+          // Arrows
+          { key: '→', label: 'Arrow to', latex: '\\to', category: 'Arrows', keywords: 'arrow to right' },
+          { key: '⇒', label: 'Implies', latex: '\\Rightarrow', category: 'Arrows', keywords: 'implies therefore' },
+          { key: '⇔', label: 'If and only if', latex: '\\Leftrightarrow', category: 'Arrows', keywords: 'if and only if iff equivalent' },
+          { key: '↦', label: 'Maps to', latex: '\\mapsto', category: 'Arrows', keywords: 'maps to function' },
+          { key: '↔', label: 'Left right arrow', latex: '\\leftrightarrow', category: 'Arrows', keywords: 'left right arrow' },
+          // Brackets
+          { key: '( )', label: 'Parentheses', latex: '( )', category: 'Brackets', keywords: 'parentheses brackets parens' },
+          { key: '[ ]', label: 'Square brackets', latex: '[ ]', category: 'Brackets', keywords: 'brackets square' },
+          { key: '{ }', label: 'Braces', latex: '\\{ \\}', category: 'Brackets', keywords: 'braces curly' },
+          { key: '⌊ ⌋', label: 'Auto-size parentheses', latex: '\\left( \\right)', category: 'Brackets', keywords: 'left right auto size brackets' },
+          // Misc
+          { key: '°', label: 'Degree', latex: '^{\\circ}', category: 'Misc', keywords: 'degree angle' },
+          { key: '…', label: 'Dots / ellipsis', latex: '\\dots', category: 'Misc', keywords: 'dots ellipsis continuation' },
+          { key: '!', label: 'Factorial', latex: '!', category: 'Misc', keywords: 'factorial' },
+          { key: '%', label: 'Percent', latex: '\\%', category: 'Misc', keywords: 'percent' },
+        ];
+
+        function escapeCommandHtml(text) {
+          const div = document.createElement('div');
+          div.textContent = text;
+          return div.innerHTML;
+        }
+
+        function renderCommandPalette() {
+          const term = String(commandPaletteSearch?.value || '').toLowerCase().trim();
+          commandPaletteList.replaceChildren();
+          commandPaletteItems = [];
+          commandPaletteActive = -1;
+          let shown = 0;
+          for (const cmd of COMMANDS) {
+            const haystack = `${cmd.label} ${cmd.key} ${cmd.latex} ${cmd.keywords || ''} ${cmd.category}`.toLowerCase();
+            if (term && !haystack.includes(term)) continue;
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'palette-item';
+            item.role = 'option';
+            item.dataset.latex = cmd.latex;
+            item.setAttribute('aria-label', `${cmd.label}, inserts ${cmd.latex}`);
+            item.innerHTML = `
+              <div class="palette-item-main">
+                <span class="palette-item-symbol" aria-hidden="true">${escapeCommandHtml(cmd.key)}</span>
+                <span class="palette-item-label">${escapeCommandHtml(cmd.label)}</span>
+              </div>
+              <span class="palette-item-latex" aria-hidden="true">${escapeCommandHtml(cmd.latex)}</span>
+            `;
+            item.addEventListener('click', event => {
+              event.preventDefault();
+              event.stopPropagation();
+              insertCommandPalette(cmd.latex);
+            });
+            item.addEventListener('pointerenter', () => { setCommandPaletteActive(commandPaletteItems.length); });
+            commandPaletteItems.push({ element: item, latex: cmd.latex });
+            commandPaletteList.append(item);
+            shown += 1;
+          }
+          if (!shown) {
+            const empty = document.createElement('div');
+            empty.className = 'palette-item';
+            empty.style.cursor = 'default';
+            empty.style.color = '#777';
+            empty.style.padding = '10px 16px';
+            empty.textContent = 'No commands match.';
+            commandPaletteList.append(empty);
+          }
+          setCommandPaletteActive(0);
+        }
+
+        function setCommandPaletteActive(index) {
+          if (commandPaletteItems[commandPaletteActive]?.element) commandPaletteItems[commandPaletteActive].element.removeAttribute('aria-selected');
+          commandPaletteActive = Math.max(0, Math.min(index, commandPaletteItems.length - 1));
+          if (commandPaletteItems[commandPaletteActive]?.element) {
+            commandPaletteItems[commandPaletteActive].element.setAttribute('aria-selected', 'true');
+            commandPaletteItems[commandPaletteActive].element.scrollIntoView({ block: 'nearest' });
+          }
+        }
+
+        function insertCommandPalette(latex) {
+          closeCommandPalette();
+          try {
+            field.focus();
+            field.insert(latex, { format: 'latex' });
+          } catch (_) {
+            try { field.value = `${field.value || ''}${latex}`; } catch (_) {}
+          }
+          requestAnimationFrame(() => {
+            try { field.focus(); scheduleCaretScroll(); } catch (_) {}
+          });
+          scheduleDraftSave();
+          scheduleIdeRefresh();
+        }
+
+        function openCommandPalette() {
+          if (document.querySelector('dialog[open]')) return; // don't stack over another dialog
+          commandPaletteSearch.value = '';
+          renderCommandPalette();
+          try { commandPalette.showModal(); } catch (_) { commandPalette.open = true; }
+          requestAnimationFrame(() => { try { commandPaletteSearch.focus(); commandPaletteSearch.select(); } catch (_) {} });
+        }
+
+        function closeCommandPalette() {
+          try { commandPalette.close(); } catch (_) { commandPalette.open = false; }
+          requestAnimationFrame(() => { try { field.focus(); } catch (_) {} });
+        }
+
+        if (commandPalette) {
+          commandPaletteSearch.addEventListener('input', renderCommandPalette);
+          commandPaletteClose.addEventListener('click', closeCommandPalette);
+          commandPalette.addEventListener('click', event => { if (event.target === commandPalette) closeCommandPalette(); });
+          commandPalette.addEventListener('keydown', event => {
+            if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); closeCommandPalette(); return; }
+            if (event.key === 'ArrowDown') { event.preventDefault(); event.stopImmediatePropagation(); setCommandPaletteActive(commandPaletteActive + 1); return; }
+            if (event.key === 'ArrowUp') { event.preventDefault(); event.stopImmediatePropagation(); setCommandPaletteActive(commandPaletteActive - 1); return; }
+            if (event.key === 'Enter') { event.preventDefault(); event.stopImmediatePropagation(); const current = commandPaletteItems[commandPaletteActive]; if (current) insertCommandPalette(current.latex); return; }
+          });
+          commandPalette.addEventListener('close', () => { requestAnimationFrame(() => { try { field.focus(); } catch (_) {} }); });
+        }
+
         const notesKey = 'math-notepad-library-v1';
         const foldersKey = 'math-notepad-folders-v1';
         const currentKey = 'math-notepad-current-v1';
@@ -3653,6 +3840,19 @@
         window.addEventListener('keydown', event => {
           const command = event.metaKey || event.ctrlKey;
           const key = (event.key || '').toLowerCase();
+          if (command && key === ' ') {
+            event.preventDefault(); event.stopImmediatePropagation();
+            if (commandPalette && commandPalette.open) { closeCommandPalette(); return; }
+            if (document.querySelector('dialog[open]')) return;
+            const active = document.activeElement;
+            const inEditor = active === field || active === document.body || active === document.documentElement
+              || field.contains(active) || (field.shadowRoot && field.shadowRoot.contains(active));
+            if (commandPalette && commandPalette.open) { closeCommandPalette(); return; }
+            if (document.querySelector('dialog[open]')) return;
+            if (!inEditor) return;
+            openCommandPalette();
+            return;
+          }
           if (command && key === 'a' && noteEditorOwnsEvent(event)) {
             event.preventDefault(); event.stopImmediatePropagation(); selectActiveSubsetMath();
             return;
