@@ -2810,11 +2810,12 @@ math-field#equations { font-size:clamp(11.52px,1.92vw,20.48px)!important; }
 .ide-console-line.is-warn { color: #f5c542; }
 #ide-bottom-content[data-output="autosolve"] { overflow: hidden !important; }
 .ide-repl-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.repl-header { display: flex; align-items: center; gap: 10px; flex: none; padding: 2px 0 8px; }
+.repl-header { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 0 4px; }
+.repl-header-right { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .repl-angle { display: inline-flex; margin-left: auto; border: 1px solid #34363a; border-radius: 6px; overflow: hidden; }
-.repl-angle-button { border: 0; background: transparent; color: #9da3ac; padding: 3px 10px; font: 12px system-ui; cursor: pointer; }
+.repl-angle-button { border: 0; background: transparent; color: #9da3ac; padding: 4px 12px; font: 13px system-ui; cursor: pointer; }
 .repl-angle-button[aria-pressed="true"] { background: #2d3035; color: #fff; }
-.repl-count { color: #8c929b; font: 12px system-ui; }
+.repl-count { color: #8c929b; font: 13px system-ui; }
 .repl-clear-button { flex: none; }
 .repl-angle-button:focus-visible, .repl-clear-button:focus-visible, .repl-action-button:focus-visible,
 .console-toolbar button:focus-visible, .console-toolbar input:focus-visible, .ide-console-line:focus-visible,
@@ -2825,9 +2826,10 @@ math-field#equations { font-size:clamp(11.52px,1.92vw,20.48px)!important; }
 .repl-strip { flex: none; border-bottom: 1px solid #232529; padding: 6px 0; color: #8c929b; font: 12px system-ui; }
 .repl-strip-row { display: flex; align-items: center; gap: 9px; min-height: 26px; }
 .repl-strip-empty { color: #6f7680; }
-.repl-history { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: 8px 0; }
-.repl-history-inner { margin-top: auto; padding: 2px 0; }
-.repl-line { color: #e6e9ee; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; padding: 1px 0; }
+.repl-history { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 0; }
+.repl-history-inner { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; padding: 2px 0; }
+.repl-line { color: #e6e9ee; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; padding: 1px 0; }
+#ide-bottom-content .repl-history math-field { font-size: 15px !important; min-height: 0 !important; width: auto !important; }
 .repl-input-line { display: flex; align-items: center; gap: 8px; color: #9da3ac; }
 .repl-input-history-math { flex: 0 1 auto; width: auto !important; min-height: 0 !important; }
 .repl-result-line { display: flex; align-items: center; gap: 8px; }
@@ -2838,10 +2840,15 @@ math-field#equations { font-size:clamp(11.52px,1.92vw,20.48px)!important; }
 .repl-decimal-line { color: #9da3ac; }
 .repl-info-line { color: #b9bfc9; }
 .repl-line.is-error { color: #ff6b6b; }
-.repl-form { display: flex; align-items: center; gap: 8px; flex: none; border-bottom: 1px solid #232529; padding: 2px 0 8px; }
-.repl-prompt { color: #4d9cf5; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; flex: none; }
+.repl-form { display: flex; align-items: center; gap: 8px; flex: none; border-bottom: 1px solid #232529; padding: 0 0 4px; }
+.repl-prompt { color: #4d9cf5; font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; flex: none; }
 .repl-input { flex: 1 1 auto; min-width: 0; background: transparent; border: 0; color: #fff; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; outline: none; padding: 2px 4px; }
-math-field.repl-input { display: block; width: auto !important; min-height: 0 !important; color: #fff; font-size: 15px; background: transparent; }
+#ide-bottom-content math-field.repl-input { display: block; width: auto !important; min-height: 0 !important; color: #fff !important; font-size: 17px !important; line-height: 1.25 !important; background: transparent; }
+/* Hide MathLive's built-in virtual-keyboard and context-menu toggles: the
+   REPL has its own header controls and the toggles waste panel space. */
+math-field.repl-input::part(virtual-keyboard-toggle),
+math-field.repl-input::part(menu-toggle) { display: none !important; }
+#ide-bottom-content math-field.repl-input::part(container) { padding: 0 !important; }
 .repl-input::placeholder { color: #6f7680; }
 .ide-console-view { display: flex; flex-direction: column; height: 100%; overflow: hidden !important; }
 .console-toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: none; padding: 0 0 8px; border-bottom: 1px solid #232529; margin-bottom: 8px; }

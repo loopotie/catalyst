@@ -3165,6 +3165,9 @@
           if (view) view._replHistorySig = '';
           renderRepl(view);
           try { input?.focus(); } catch (_) {}
+          // Keep the newest exchange in view after MathLive focus settles.
+          const historyEl = view?._replRefs?.historyEl;
+          if (historyEl) requestAnimationFrame(() => { historyEl.scrollTop = historyEl.scrollHeight; });
         }
         function createIdeReplWorkspace() {
           const view = document.createElement('div');
@@ -3216,7 +3219,7 @@
           input.setAttribute('math-virtual-keyboard-policy', 'manual');
           input.setAttribute('virtual-keyboard-mode', 'off');
           input.setAttribute('smart-mode', '');
-          input.setAttribute('placeholder', '\\text{Type an expression, or help}');
+          input.setAttribute('placeholder', '\\text{Type math…}');
           form.append(prompt, input);
           form.addEventListener('submit', event => { event.preventDefault(); void submitRepl(view, input); });
           const moveReplCaretToEnd = () => {
