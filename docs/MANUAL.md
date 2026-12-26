@@ -207,17 +207,17 @@ Press **`Control + J`** to show or hide the panel. Close it with the **>_** cons
 
 #### Auto Solve REPL
 
-The **Auto Solve** tab is a mini calculator pinned to the bottom of the panel. A slim strip above the history previews the line your caret is on.
+The **Auto Solve** tab is a mini calculator pinned to the bottom of the panel. The math input sits at the top, results stack at the bottom with the newest at the very bottom, and the **deg/rad** switch is on the right of the header.
 
 **How to use:**
-1. Click the input at the bottom (it starts with `>`).
-2. Type an expression and press **Enter**.
+1. Click the math input at the top (it starts with `>`).
+2. Type an expression in LaTeX — use `Control + Space` for symbols like `√` — and press **Enter**.
 
 **Examples:** `2+3` gives `5`; then `ans*4` gives `20`; `sqrt(2)` gives the exact `√2` plus an `≈ 1.414…` line. `ans` and `_` mean the last result; `ans1`, `ans2` are earlier ones. Use the **deg/rad** toggle for trig angles.
 
-**Commands:** `vars` lists your variables, `clear vars` clears them from the note, `copy` / `copy plain` copy the last result, `deg` / `rad` set the angle unit, `history` lists what you typed, `help` shows the list. Anything else is treated as math, and an unknown word shows `Unknown command — try: vars, copy, deg, rad, help`.
+**Commands:** type the word as math letters — `vars` lists your variables, `clear vars` clears them from the note, `copy` / `copy plain` copy the last result, `deg` / `rad` set the angle unit, `history` lists what you typed, `help` shows the list. Anything else is treated as math, and an unknown word shows `Unknown command — try: vars, copy, deg, rad, help`.
 
-**Insert:** hover a result and click **Insert** to put it on the caret line in your note (undo with the usual undo), or **Copy** for its LaTeX. **↑/↓** recall what you typed before, even after reloading. Press **Esc** in the input to jump back to your note. Errors appear as red lines and never change your note.
+**Insert:** hover a result and click **Insert** to put it on the caret line in your note (undo with the usual undo), or **Copy** for its LaTeX. Insert is smart about `=`: if your note line already ends with `2+2=`, inserting `4` gives `2+2=4`, never `2+2==4`; equation results behave the same way (`x+1=` + `x=-1` → `x+1=-1`). **↑/↓** recall what you typed before, even after reloading. Press **Esc** in the input to jump back to your note. Errors appear as red lines and never change your note.
 
 #### Console audit log
 

@@ -2928,7 +2928,29 @@
           if (!Number.isInteger(triggerIndex) || triggerIndex < 0 || triggerIndex >= doc.rows.length) triggerIndex = doc.rows.length - 1;
           const rawRow = String(doc.rows[triggerIndex] || '');
           const trigger = adapter.findTrigger?.(rawRow);
-          const inlineExpression = (trigger?.inlineExpression ?? adapter.stripAutosolveAnswerMarkers(rawRow)).trim();
+          const rawInline = (trigger?.inlineExpression ?? adapter.stripAutosolveAnswerMarkers(rawRow)).trim();
+          // Smart `=`: a note row like `2+2=` already ends with the equals
+          // sign, so inserting the result must not produce `2+2==4`. Strip
+          // one trailing `=` (a `==` trigger already excludes it) and let
+          // insertResult add the single answer `=`.
+          const hasTrailingEquals = /=\s*$/.test(rawInline) && !/==\s*$/.test(rawInline);
+          const inlineExpression = hasTrailingEquals ? rawInline.replace(/=\s*$/, '').trim() : rawInline;
+          // Equation-shaped results (`x=-1`): when the row already ends with
+          // `=` or with that variable (`x+1=`, `y`), insert only the value so
+          // the row reads `x+1=-1` / `y=2`; otherwise replace the row with
+          // the whole equation instead of chaining `x+1=x=-1`.
+          let smartLatex = String(result.latex || '').trim();
+          let smartInline = inlineExpression || undefined;
+          const equationMatch = smartLatex.match(/^([A-Za-z])\s*=\s*([\s\S]+)$/);
+          if (equationMatch) {
+            const answerVariable = equationMatch[1];
+            const answerValue = equationMatch[2].trim();
+            if (hasTrailingEquals || inlineExpression.trim().endsWith(answerVariable)) {
+              smartLatex = answerValue;
+            } else if (inlineExpression) {
+              smartInline = undefined;
+            }
+          }
           let inserted;
           try {
             // insertResult replaces the field value; on a fresh field that
@@ -2936,17 +2958,17 @@
             // the current state first so one Ctrl/Cmd+Z undoes the insert.
             try { field._mathfield?.snapshot?.('repl-insert'); } catch (_) {}
             try { if (typeof field.snapshot === 'function') field.snapshot('repl-insert'); } catch (_) {}
-            inserted = adapter.insertResult(field, { status: 'success', resultLatex: result.latex }, {
+            inserted = adapter.insertResult(field, { status: 'success', resultLatex: smartLatex }, {
               expectedValue: doc.value,
               noteId: currentId,
               getCurrentNoteId: () => currentId,
               rows: doc.rows,
               triggerIndex,
-              inlineExpression: inlineExpression || undefined,
+              inlineExpression: smartInline,
               wrapped: doc.wrapped,
-              bareTrigger: Boolean(inlineExpression),
+              bareTrigger: Boolean(smartInline),
               resultOnly: false,
-              expressionLatex: inlineExpression
+              expressionLatex: smartInline || ''
             });
           } catch (_) { inserted = { status: 'invalid', error: 'The result could not be inserted into the note.' }; }
           if (!inserted || inserted.status !== 'ok') {
@@ -2983,7 +3005,15 @@
           if (!adapter || !engine) { replErrorExchange(text, 'The Auto Solve engine is loading.'); return; }
           const results = replResults();
           let missing = null;
-          const substituted = replPlainToLatex(text).replace(/\bans(\d*)\b|_/gi, (match, num) => {
+          let converted = replPlainToLatex(text);
+          // In the LaTeX input `_` starts a subscript, so a bare `_{}` is how
+          // a lone underscore arrives; treat it like `ans`.
+          if (/_\{\s*\}/.test(converted)) {
+            const last = results[results.length - 1];
+            if (!last) missing = '_';
+            else converted = converted.replace(/_\{\s*\}/g, `\\left(${last.latex}\\right)`);
+          }
+          const substituted = converted.replace(/\bans(\d*)\b|_/gi, (match, num) => {
             let index;
             if (match === '_') index = results.length - 1;
             else if (num) index = results.length - Number(num);
@@ -3067,47 +3097,53 @@
         }
         async function handleReplSubmission(view, text) {
           const lower = text.trim().toLowerCase().replace(/\s+/g, ' ');
-          if (lower === 'help') {
+          // The input is LaTeX: spaces collapse in math mode and commands
+          // arrive as backslash sequences, so match commands on the compact
+          // letter sequence ("clear vars" arrives as "clearvars").
+          const compact = lower.replace(/\\[a-z]+/g, '').replace(/[^a-z]/g, '');
+          if (lower === 'help' || compact === 'help') {
             pushReplExchange({ kind: 'info', text: 'Commands: vars, clear vars, copy, copy plain, deg, rad, history, help. ans and _ mean the last result; ans1, ans2 are earlier results. Type an expression and press Enter to evaluate it.' });
             replAudit(text, 'help', 'repl-eval');
             return;
           }
-          if (lower === 'vars') {
+          if (lower === 'vars' || compact === 'vars') {
             const state = currentVariableState();
             const lines = state.activeList.map(def => `${def.displayName || def.variable} = ${def.displayValue}`);
             pushReplExchange({ kind: 'info', text: lines.length ? lines.join('\n') : 'No variables defined.' });
             replAudit(text, lines.join(', ') || '(none)', 'repl-eval');
             return;
           }
-          if (lower === 'clear vars') {
+          if (lower === 'clear vars' || compact === 'clearvars') {
             const count = clearNoteVariablesForRepl();
             pushReplExchange({ kind: 'info', text: count ? `Cleared ${count} variable${count === 1 ? '' : 's'}.` : 'No variables to clear.' });
             replAudit(text, `cleared ${count}`, 'repl-eval');
             return;
           }
-          if (lower === 'copy' || lower === 'copy plain') {
+          if (lower === 'copy' || lower === 'copy plain' || compact === 'copy' || compact === 'copyplain') {
             const results = replResults();
             const last = results[results.length - 1];
             if (!last) { replErrorExchange(text, 'No result to copy yet.'); return; }
-            const value = lower === 'copy plain' ? (last.plain || replLatexToPlain(last.latex)) : last.latex;
+            const isPlain = lower === 'copy plain' || compact === 'copyplain';
+            const value = isPlain ? (last.plain || replLatexToPlain(last.latex)) : last.latex;
             await copyTextToClipboard(value);
-            pushReplExchange({ kind: 'info', text: lower === 'copy plain' ? 'Copied the last result as plain text.' : 'Copied the last result as LaTeX.' });
+            pushReplExchange({ kind: 'info', text: isPlain ? 'Copied the last result as plain text.' : 'Copied the last result as LaTeX.' });
             replAudit(text, value, 'repl-eval');
             return;
           }
-          if (lower === 'deg' || lower === 'rad') {
-            const unit = setReplAngleUnit(lower);
+          if (lower === 'deg' || lower === 'rad' || compact === 'deg' || compact === 'rad') {
+            const unit = setReplAngleUnit(compact === 'rad' || lower === 'rad' ? 'rad' : 'deg');
             pushReplExchange({ kind: 'info', text: `Angle unit set to ${unit}.` });
             replAudit(text, unit, 'repl-eval');
             return;
           }
-          if (lower === 'history') {
+          if (lower === 'history' || compact === 'history') {
             const inputs = replExchanges().filter(entry => entry.kind === 'input').slice(-10);
             pushReplExchange({ kind: 'info', text: inputs.length ? inputs.map((entry, index) => `${index + 1}. ${entry.input}`).join('\n') : 'No REPL history yet.' });
             replAudit(text, 'history', 'repl-eval');
             return;
           }
-          if (/^[A-Za-z][A-Za-z ]*$/.test(text) && !/^(sin|cos|tan|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|sqrt|exp|abs|min|max)$/i.test(text.trim())) {
+          const plainLetters = text.replace(/\\[A-Za-z]+/g, '').replace(/\s+/g, '');
+          if (/^[A-Za-z]+$/.test(plainLetters) && plainLetters.length > 1 && !/^(sin|cos|tan|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|sqrt|exp|abs|min|max)$/i.test(plainLetters)) {
             replErrorExchange(text, 'Unknown command — try: vars, copy, deg, rad, help');
             return;
           }
@@ -3163,10 +3199,7 @@
             view._replHistorySig = '';
             renderRepl(view);
           });
-          header.append(angleGroup, count, clearButton);
-          const strip = document.createElement('div');
-          strip.className = 'repl-strip';
-          strip.setAttribute('aria-label', 'Current line preview');
+          header.append(count, clearButton, angleGroup);
           const history = document.createElement('div');
           history.className = 'repl-history';
           history.setAttribute('role', 'log');
@@ -3177,52 +3210,56 @@
           prompt.className = 'repl-prompt';
           prompt.setAttribute('aria-hidden', 'true');
           prompt.textContent = '>';
-          const input = document.createElement('input');
-          input.type = 'text';
+          const input = document.createElement('math-field');
           input.className = 'repl-input';
           input.setAttribute('aria-label', 'Auto Solve REPL');
-          input.placeholder = 'Type an expression, or help';
-          input.autocomplete = 'off';
-          input.autocapitalize = 'off';
-          input.autocorrect = 'off';
-          input.spellcheck = false;
+          input.setAttribute('math-virtual-keyboard-policy', 'manual');
+          input.setAttribute('virtual-keyboard-mode', 'off');
+          input.setAttribute('smart-mode', '');
+          input.setAttribute('placeholder', '\\text{Type an expression, or help}');
           form.append(prompt, input);
           form.addEventListener('submit', event => { event.preventDefault(); void submitRepl(view, input); });
+          const moveReplCaretToEnd = () => {
+            try { input.focus(); input.position = input.lastOffset; } catch (_) {}
+          };
           input.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+              event.preventDefault(); event.stopImmediatePropagation();
+              void submitRepl(view, input);
+              return;
+            }
             if (event.key === 'Escape') {
               event.preventDefault(); event.stopImmediatePropagation();
               try { field.focus(); } catch (_) {}
               return;
             }
-            if (event.key === 'ArrowUp') {
+            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+              const forward = event.key === 'ArrowDown';
+              if (forward && replHistoryCursor < 0) return;
+              if (!forward && !replInputHistory.length) return;
               event.preventDefault(); event.stopImmediatePropagation();
-              if (!replInputHistory.length) return;
-              if (replHistoryCursor < 0) replHistoryDraft = input.value;
-              if (replHistoryCursor < replInputHistory.length - 1) replHistoryCursor++;
-              input.value = replInputHistory[replInputHistory.length - 1 - replHistoryCursor] || '';
-              try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
-              return;
-            }
-            if (event.key === 'ArrowDown') {
-              event.preventDefault(); event.stopImmediatePropagation();
-              if (replHistoryCursor < 0) return;
-              if (replHistoryCursor > 0) {
+              if (!forward) {
+                if (replHistoryCursor < 0) replHistoryDraft = input.value || '';
+                if (replHistoryCursor < replInputHistory.length - 1) replHistoryCursor++;
+                input.value = replInputHistory[replInputHistory.length - 1 - replHistoryCursor] || '';
+              } else if (replHistoryCursor > 0) {
                 replHistoryCursor--;
                 input.value = replInputHistory[replInputHistory.length - 1 - replHistoryCursor] || '';
               } else {
                 replHistoryCursor = -1;
                 input.value = replHistoryDraft || '';
               }
-              try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
+              moveReplCaretToEnd();
+              return;
             }
-          });
-          view.append(header, strip, history, form);
-          view._replRefs = { input, historyEl: history, countEl: count, stripEl: strip, degButton, radButton };
+          }, true);
+          view.append(header, form, history);
+          view._replRefs = { input, historyEl: history, countEl: count, stripEl: null, degButton, radButton };
           return view;
         }
         function renderReplStrip(view) {
           const refs = view._replRefs;
-          if (!refs) return;
+          if (!refs?.stripEl) return; // calculator layout has no preview strip
           const adapter = globalThis.MathNoteMathLiveAdapter, engine = globalThis.MathNoteMathEngine;
           const strip = refs.stripEl;
           if (!adapter || !engine) {
@@ -3293,19 +3330,31 @@
           if (view._replHistorySig === signature && refs.historyEl.childElementCount) return;
           view._replHistorySig = signature;
           refs.historyEl.replaceChildren();
+          const inner = document.createElement('div');
+          inner.className = 'repl-history-inner';
+          refs.historyEl.append(inner);
           if (!exchanges.length) {
             const empty = document.createElement('div');
             empty.className = 'ide-panel-empty';
-            empty.textContent = 'No REPL runs yet. Type 2+3 below and press Enter.';
-            refs.historyEl.append(empty);
+            empty.textContent = 'No REPL runs yet. Type 2+3 above and press Enter.';
+            inner.append(empty);
             return;
           }
           for (const entry of exchanges) {
             if (entry.kind === 'input') {
               const line = document.createElement('div');
               line.className = 'repl-line repl-input-line';
-              line.textContent = `> ${entry.input || ''}`;
-              refs.historyEl.append(line);
+              const promptSpan = document.createElement('span');
+              promptSpan.className = 'repl-prompt';
+              promptSpan.setAttribute('aria-hidden', 'true');
+              promptSpan.textContent = '>';
+              const math = document.createElement('math-field');
+              math.setAttribute('read-only', '');
+              math.setAttribute('virtual-keyboard-mode', 'off');
+              math.className = 'ide-auto-math repl-input-history-math';
+              math.value = entry.input || '';
+              line.append(promptSpan, math);
+              inner.append(line);
             } else if (entry.kind === 'result') {
               const line = document.createElement('div');
               line.className = 'repl-line repl-result-line';
@@ -3331,22 +3380,22 @@
               copyButton.addEventListener('click', () => { void copyTextToClipboard(entry.latex || ''); });
               actions.append(insertButton, copyButton);
               line.append(math, actions);
-              refs.historyEl.append(line);
+              inner.append(line);
             } else if (entry.kind === 'decimal') {
               const line = document.createElement('div');
               line.className = 'repl-line repl-decimal-line';
               line.textContent = `≈ ${entry.plain || entry.latex || ''}`;
-              refs.historyEl.append(line);
+              inner.append(line);
             } else if (entry.kind === 'error') {
               const line = document.createElement('div');
               line.className = 'repl-line is-error';
               line.textContent = entry.text || '';
-              refs.historyEl.append(line);
+              inner.append(line);
             } else {
               const line = document.createElement('div');
               line.className = 'repl-line repl-info-line';
               line.textContent = entry.text || '';
-              refs.historyEl.append(line);
+              inner.append(line);
             }
           }
           requestAnimationFrame(() => { refs.historyEl.scrollTop = refs.historyEl.scrollHeight; });
