@@ -3172,8 +3172,6 @@
         function createIdeReplWorkspace() {
           const view = document.createElement('div');
           view.className = 'ide-generated-view ide-repl-view';
-          const header = document.createElement('div');
-          header.className = 'repl-header';
           const angleGroup = document.createElement('div');
           angleGroup.className = 'repl-angle';
           angleGroup.setAttribute('role', 'group');
@@ -3205,7 +3203,6 @@
           const rightGroup = document.createElement('div');
           rightGroup.className = 'repl-header-right';
           rightGroup.append(clearButton, angleGroup);
-          header.append(rightGroup);
           const history = document.createElement('div');
           history.className = 'repl-history';
           history.setAttribute('role', 'log');
@@ -3223,7 +3220,7 @@
           input.setAttribute('virtual-keyboard-mode', 'off');
           input.setAttribute('smart-mode', '');
           input.setAttribute('placeholder', '\\text{Type math…}');
-          form.append(prompt, input, count);
+          form.append(prompt, input, count, rightGroup);
           form.addEventListener('submit', event => { event.preventDefault(); void submitRepl(view, input); });
           const moveReplCaretToEnd = () => {
             try { input.focus(); input.position = input.lastOffset; } catch (_) {}
@@ -3259,7 +3256,7 @@
               return;
             }
           }, true);
-          view.append(header, form, history);
+          view.append(form, history);
           view._replRefs = { input, historyEl: history, countEl: count, stripEl: null, degButton, radButton };
           return view;
         }
