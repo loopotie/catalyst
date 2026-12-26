@@ -3193,7 +3193,7 @@
           count.setAttribute('aria-live', 'polite');
           const clearButton = document.createElement('button');
           clearButton.type = 'button';
-          clearButton.className = 'repl-clear-button ui-button';
+          clearButton.className = 'repl-clear-button';
           clearButton.textContent = 'Clear';
           clearButton.setAttribute('aria-label', 'Clear REPL history');
           clearButton.addEventListener('click', () => {
@@ -3202,7 +3202,10 @@
             view._replHistorySig = '';
             renderRepl(view);
           });
-          header.append(count, clearButton, angleGroup);
+          const rightGroup = document.createElement('div');
+          rightGroup.className = 'repl-header-right';
+          rightGroup.append(clearButton, angleGroup);
+          header.append(count, rightGroup);
           const history = document.createElement('div');
           history.className = 'repl-history';
           history.setAttribute('role', 'log');
