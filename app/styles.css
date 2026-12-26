@@ -2812,11 +2812,12 @@ math-field#equations { font-size:clamp(11.52px,1.92vw,20.48px)!important; }
 .ide-repl-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .repl-header { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 0 4px; }
 .repl-header-right { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.repl-angle { display: inline-flex; margin-left: auto; border: 1px solid #34363a; border-radius: 6px; overflow: hidden; }
+.repl-angle { display: inline-flex; border: 1px solid #34363a; border-radius: 6px; overflow: hidden; }
 .repl-angle-button { border: 0; background: transparent; color: #9da3ac; padding: 4px 12px; font: 13px system-ui; cursor: pointer; }
 .repl-angle-button[aria-pressed="true"] { background: #2d3035; color: #fff; }
 .repl-count { color: #8c929b; font: 13px system-ui; }
-.repl-clear-button { flex: none; }
+.repl-clear-button { flex: none; border: 1px solid #34363a; border-radius: 6px; background: transparent; color: #9da3ac; padding: 3px 9px; font: 12px system-ui; cursor: pointer; }
+.repl-clear-button:hover { background: #232529; color: #fff; }
 .repl-angle-button:focus-visible, .repl-clear-button:focus-visible, .repl-action-button:focus-visible,
 .console-toolbar button:focus-visible, .console-toolbar input:focus-visible, .ide-console-line:focus-visible,
 .ide-latex-gutter-button:focus-visible, .ide-latex-copy-button:focus-visible, .ide-function-jump:focus-visible,
