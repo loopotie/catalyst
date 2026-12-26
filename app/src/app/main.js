@@ -277,6 +277,7 @@
         const commandPaletteClose = commandPalette?.querySelector('.dialog-close');
         let commandPaletteActive = -1;
         let commandPaletteItems = []; // { element, latex }
+        let commandPaletteTarget = null; // the math-field the palette was opened from
 
         const COMMANDS = [
           // Calculus
@@ -359,15 +360,106 @@
           return div.innerHTML;
         }
 
+        // Ranked, typo-tolerant palette search.
+        //
+        // A one- or two-letter query only matches words that *start* with it
+        // (typing "r" shows Root/radical/right..., never "integral"), while
+        // longer queries tolerate typos: anagrams ("usm" -> "sum") and small
+        // edit distances ("integrl" -> "integral") rank just below exact and
+        // prefix matches. Every whitespace-separated token must match.
+        function commandSearchWords(cmd) {
+          const words = new Set();
+          const add = text => {
+            String(text || '').toLowerCase().split(/[^a-z0-9]+/).forEach(word => { if (word) words.add(word); });
+          };
+          add(cmd.label); add(cmd.keywords); add(cmd.category);
+          add(String(cmd.key || '').toLowerCase());
+          words.add(String(cmd.key || '').toLowerCase());
+          const latexName = String(cmd.latex || '').match(/\\([A-Za-z]+)/)?.[1];
+          if (latexName) words.add(latexName.toLowerCase());
+          return [...words];
+        }
+        function commandEditDistance(a, b) {
+          // Optimal string alignment (Damerau) distance: adjacent
+          // transpositions such as "usm" -> "sum" cost 1.
+          const rows = a.length + 1, cols = b.length + 1;
+          const dist = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => i === 0 ? j : j === 0 ? i : 0));
+          for (let i = 1; i < rows; i++) {
+            for (let j = 1; j < cols; j++) {
+              const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+              dist[i][j] = Math.min(dist[i - 1][j] + 1, dist[i][j - 1] + 1, dist[i - 1][j - 1] + cost);
+              if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                dist[i][j] = Math.min(dist[i][j], dist[i - 2][j - 2] + 1);
+              }
+            }
+          }
+          return dist[a.length][b.length];
+        }
+        function commandIsSubsequence(needle, haystack) {
+          let index = 0;
+          for (const ch of haystack) { if (ch === needle[index]) index++; if (index === needle.length) return true; }
+          return needle.length === 0;
+        }
+        function commandTokenScore(token, cmd, words) {
+          if (token === String(cmd.key || '').toLowerCase()) return 110;
+          let best = -Infinity;
+          for (const word of words) {
+            if (word === token) best = Math.max(best, 100);
+            else if (word.startsWith(token)) best = Math.max(best, 80);
+            else if (token.length >= 3 && token.startsWith(word)) best = Math.max(best, 62);
+            else if (token.length >= 3 && [...token].sort().join('') === [...word].sort().join('')) best = Math.max(best, 76);
+            else if (token.length >= 3) {
+              const allowed = token.length <= 4 ? 1 : 2;
+              if (Math.abs(word.length - token.length) <= allowed) {
+                const distance = commandEditDistance(token, word);
+                if (distance <= allowed) best = Math.max(best, 72 - distance * 6);
+              }
+              if (word.includes(token)) best = Math.max(best, 44);
+              else if (commandIsSubsequence(token, word)) best = Math.max(best, 30);
+            }
+          }
+          return best;
+        }
+        function rankPaletteCommands(query) {
+          const tokens = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+          if (!tokens.length) return COMMANDS.map(cmd => ({ cmd, score: 0 }));
+          const ranked = [];
+          COMMANDS.forEach((cmd, order) => {
+            const words = commandSearchWords(cmd);
+            let total = 0;
+            for (const token of tokens) {
+              const score = commandTokenScore(token, cmd, words);
+              if (!Number.isFinite(score) || score < 0) { total = -Infinity; break; }
+              total += score;
+            }
+            if (Number.isFinite(total)) ranked.push({ cmd, score: total, order });
+          });
+          ranked.sort((a, b) => b.score - a.score || a.order - b.order);
+          return ranked;
+        }
+        // The palette only opens from a focused, editable MathLive field:
+        // the notepad, the subset search box, graph expression rows and graph
+        // inputs, Auto Draw math inputs, and so on. It never opens from the
+        // home screen, plain text fields, buttons, or the page background.
+        function paletteTargetFromActive() {
+          try {
+            const active = document.activeElement;
+            if (!active || active === document.body || active === document.documentElement) return null;
+            const host = active.tagName?.toLowerCase() === 'math-field' ? active : null;
+            if (host && !host.hasAttribute('read-only')) return host;
+            const shadowHost = active.getRootNode?.()?.host;
+            if (shadowHost && shadowHost.tagName?.toLowerCase() === 'math-field' && !shadowHost.hasAttribute('read-only')) return shadowHost;
+          } catch (_) {}
+          return null;
+        }
+
         function renderCommandPalette() {
           const term = String(commandPaletteSearch?.value || '').toLowerCase().trim();
           commandPaletteList.replaceChildren();
           commandPaletteItems = [];
           commandPaletteActive = -1;
-          let shown = 0;
-          for (const cmd of COMMANDS) {
-            const haystack = `${cmd.label} ${cmd.key} ${cmd.latex} ${cmd.keywords || ''} ${cmd.category}`.toLowerCase();
-            if (term && !haystack.includes(term)) continue;
+          const ranked = rankPaletteCommands(term);
+          for (const { cmd } of ranked) {
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'palette-item';
@@ -386,12 +478,12 @@
               event.stopPropagation();
               insertCommandPalette(cmd.latex);
             });
-            item.addEventListener('pointerenter', () => { setCommandPaletteActive(commandPaletteItems.length); });
+            const itemIndex = commandPaletteItems.length;
+            item.addEventListener('pointerenter', () => { setCommandPaletteActive(itemIndex); });
             commandPaletteItems.push({ element: item, latex: cmd.latex });
             commandPaletteList.append(item);
-            shown += 1;
           }
-          if (!shown) {
+          if (!ranked.length) {
             const empty = document.createElement('div');
             empty.className = 'palette-item';
             empty.style.cursor = 'default';
@@ -413,22 +505,30 @@
         }
 
         function insertCommandPalette(latex) {
+          const target = commandPaletteTarget && commandPaletteTarget.isConnected ? commandPaletteTarget : field;
           closeCommandPalette();
           try {
-            field.focus();
-            field.insert(latex, { format: 'latex' });
+            target.focus();
+            if (typeof target.insert === 'function') target.insert(latex, { format: 'latex' });
+            else if ('value' in target) target.value = `${target.value || ''}${latex}`;
           } catch (_) {
-            try { field.value = `${field.value || ''}${latex}`; } catch (_) {}
+            try { target.value = `${target.value || ''}${latex}`; } catch (_) {}
           }
           requestAnimationFrame(() => {
-            try { field.focus(); scheduleCaretScroll(); } catch (_) {}
+            try { target.focus(); if (target === field) scheduleCaretScroll(); } catch (_) {}
           });
-          scheduleDraftSave();
-          scheduleIdeRefresh();
+          if (target === field) {
+            scheduleDraftSave();
+            scheduleIdeRefresh();
+          }
         }
 
         function openCommandPalette() {
-          if (document.querySelector('dialog[open]')) return; // don't stack over another dialog
+          const otherOpen = [...document.querySelectorAll('dialog[open]')].filter(node => node !== commandPalette);
+          // Stacking over a dialog that owns the target field (graph inputs)
+          // is fine; never stack over an unrelated modal.
+          const targetInsideOpenDialog = commandPaletteTarget?.closest?.('dialog[open]');
+          if (otherOpen.length && !targetInsideOpenDialog) return;
           commandPaletteSearch.value = '';
           renderCommandPalette();
           try { commandPalette.showModal(); } catch (_) { commandPalette.open = true; }
@@ -436,8 +536,9 @@
         }
 
         function closeCommandPalette() {
+          const target = commandPaletteTarget && commandPaletteTarget.isConnected ? commandPaletteTarget : field;
           try { commandPalette.close(); } catch (_) { commandPalette.open = false; }
-          requestAnimationFrame(() => { try { field.focus(); } catch (_) {} });
+          requestAnimationFrame(() => { try { target.focus(); } catch (_) {} });
         }
 
         if (commandPalette) {
@@ -450,7 +551,7 @@
             if (event.key === 'ArrowUp') { event.preventDefault(); event.stopImmediatePropagation(); setCommandPaletteActive(commandPaletteActive - 1); return; }
             if (event.key === 'Enter') { event.preventDefault(); event.stopImmediatePropagation(); const current = commandPaletteItems[commandPaletteActive]; if (current) insertCommandPalette(current.latex); return; }
           });
-          commandPalette.addEventListener('close', () => { requestAnimationFrame(() => { try { field.focus(); } catch (_) {} }); });
+          commandPalette.addEventListener('close', () => { const target = commandPaletteTarget && commandPaletteTarget.isConnected ? commandPaletteTarget : field; requestAnimationFrame(() => { try { target.focus(); } catch (_) {} }); });
         }
 
         const notesKey = 'math-notepad-library-v1';
@@ -512,6 +613,8 @@
         let variableSnapshot = new Map();
         let variableTrackingSilent = true;
         let variableOverflowKey = '';
+        const variableWarnKeys = new Set(); // dedupes undefined/unused variable warnings per state change
+        let lastCopyableResultLatex = ''; // last Auto Solve / REPL result, for Cmd/Ctrl+Shift+C
         let variableColoring = false;
         const MAX_ACTIVE_VARIABLES = 9;
         const consoleStorageKey = 'math-notepad-console-log-v1';
@@ -521,6 +624,7 @@
         let idePreviewRows = [];
         let idePreviewKey = '';
         let variablesBoardSignature = '';
+        let variablesSelectedVariable = '';
         let ideRefreshTimer = 0;
         let editorRhythmTimer = 0;
         let autosolveTriggerTimer = 0;
@@ -2063,13 +2167,20 @@
             let entry = previous[index];
             if (!entry || entry.line.dataset.previewMode !== 'latex-source') {
               const line = document.createElement('div'); line.className = 'ide-latex-row'; line.dataset.previewMode = 'latex-source';
-              const gutter = document.createElement('span'); gutter.className = 'ide-latex-line-number';
+              const gutter = document.createElement('button'); gutter.type = 'button'; gutter.className = 'ide-latex-line-number ide-latex-gutter-button';
               const code = document.createElement('code'); code.className = 'ide-latex-code'; code.dir = 'ltr';
-              line.append(gutter, code);
-              entry = { line, gutter, code, text: null };
+              const copyButton = document.createElement('button'); copyButton.type = 'button'; copyButton.className = 'ide-latex-copy-button'; copyButton.textContent = 'Copy';
+              line.append(gutter, code, copyButton);
+              entry = { line, gutter, code, copyButton, text: null };
+              gutter.addEventListener('click', () => jumpToNoteLine(Number(gutter.dataset.line) || index + 1));
+              copyButton.addEventListener('click', () => { void copyTextToClipboard(entry.text || ''); });
             }
             nextRows.push(entry);
             entry.gutter.textContent = String(index + 1);
+            entry.gutter.dataset.line = String(index + 1);
+            entry.gutter.setAttribute('aria-label', `Go to line ${index + 1}`);
+            entry.gutter.title = `Go to line ${index + 1}`;
+            entry.copyButton?.setAttribute('aria-label', `Copy LaTeX for line ${index + 1}`);
             if (entry.text !== row) {
               entry.text = row;
               const trimmed = row.trim();
@@ -2143,10 +2254,20 @@
         function renderVariablesBoard(view) {
           const state = currentVariableState();
           const active = state.activeList;
-          const signature = `${currentId || ''}|${active.map(def => `${def.rowIndex}:${def.variable}:${def.source}`).join('|')}`;
+          const signature = `${currentId || ''}|${active.map(def => `${def.rowIndex}:${def.variable}:${def.source}`).join('|')}|${(state.rows || []).join('\u0001')}|sel:${variablesSelectedVariable}`;
           if (view.dataset.signature === signature && view.childElementCount) return;
           view.dataset.signature = signature;
           view.replaceChildren();
+          if (!view._variablesEscBound) {
+            view._variablesEscBound = true;
+            view.addEventListener('keydown', event => {
+              if (event.key !== 'Escape' || !variablesSelectedVariable) return;
+              variablesSelectedVariable = '';
+              clearNoteLineHighlights();
+              view.dataset.signature = '';
+              renderVariablesBoard(view);
+            });
+          }
           if (!active.length) {
             const empty = document.createElement('div');
             empty.className = 'ide-panel-empty';
@@ -2174,7 +2295,7 @@
               if (!result.ok) {
                 busy = false;
                 showVariableError(result.error);
-                recordConsoleEntry('error', `Line ${def.rowIndex + 1}: Variable edit failed [${raw}]`);
+                recordConsoleEntry('error', `Line ${def.rowIndex + 1}: Variable edit failed [${raw}]`, { line: def.rowIndex + 1, tab: 'variables', action: 'variable-edit' });
                 input.value = original;
                 return;
               }
@@ -2185,61 +2306,260 @@
               else if (event.key === 'Escape') { event.preventDefault(); input.value = original; input.blur(); }
             });
             input.addEventListener('blur', () => commit(false));
-            entry.append(prefix, input); grid.append(entry);
+            const dependents = referencedVariableLines(state.rows, def.variable, { isFunction: Boolean(def.isFunction), afterIndex: def.rowIndex });
+            const usage = document.createElement('span');
+            usage.className = `ide-variable-usage${dependents.length ? ' is-used' : ' is-unused'}`;
+            usage.textContent = dependents.length ? (dependents.length === 1 ? 'used by 1 line' : `used by ${dependents.length} lines`) : 'unused';
+            entry.append(prefix, input, usage);
+            const selectVariable = () => {
+              if (variablesSelectedVariable === def.variable) {
+                variablesSelectedVariable = '';
+                clearNoteLineHighlights();
+              } else {
+                variablesSelectedVariable = def.variable;
+                highlightNoteLines(dependents, 'is-var-highlight', 0);
+              }
+              view.dataset.signature = '';
+              renderVariablesBoard(view);
+              requestAnimationFrame(() => {
+                view.querySelector(`.ide-variable-entry[data-variable="${def.variable}"] .ide-variable-input`)?.focus();
+              });
+            };
+            prefix.addEventListener('click', event => { event.preventDefault(); selectVariable(); });
+            usage.addEventListener('click', event => { event.preventDefault(); selectVariable(); });
+            if (variablesSelectedVariable === def.variable) {
+              const detail = document.createElement('div');
+              detail.className = 'ide-variable-detail';
+              if (dependents.length) {
+                detail.append(document.createTextNode(`Used on lines ${dependents.join(', ')}: `));
+                for (const line of dependents) {
+                  const jump = document.createElement('button');
+                  jump.type = 'button';
+                  jump.className = 'ide-variable-detail-button';
+                  jump.textContent = `line ${line}`;
+                  jump.setAttribute('aria-label', `Go to line ${line}, which uses ${def.displayName || def.variable}`);
+                  jump.addEventListener('click', event => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    jumpToNoteLine(line);
+                  });
+                  detail.append(jump);
+                }
+              } else {
+                detail.textContent = 'Not used anywhere yet.';
+              }
+              entry.append(detail);
+            }
+            grid.append(entry);
           }
           view.append(grid);
         }
-        function consoleLineElement(entry) {
-          const line = document.createElement('div');
-          line.className = `ide-console-line${entry.level === 'error' ? ' is-error' : ''}`;
-          line.textContent = entry.text;
+        let consoleSearchTerm = '';
+        let consoleLevelFilter = 'all';
+        let consoleRelativeTimerStarted = false;
+        function consoleLevelLabel(level) { return level === 'error' ? 'ERROR' : level === 'warn' ? 'WARN' : 'INFO'; }
+        function consoleEntryPlainLine(entry) {
+          const lines = [`${formatConsoleTime(entry.at)} [${consoleLevelLabel(entry.level)}] ${entry.text}`];
+          if (entry.input) lines.push(`  -> ${entry.input}`);
+          if (entry.output) lines.push(`  <- ${entry.output}`);
+          if (entry.action) lines.push(`  (${entry.action})`);
+          return lines.join('\n');
+        }
+        function consoleLineElement(entry, { clickable = true } = {}) {
+          const canJump = clickable && Number.isInteger(entry.line);
+          const line = document.createElement(canJump ? 'button' : 'div');
+          if (canJump) {
+            line.type = 'button';
+            line.setAttribute('aria-label', `Go to line ${entry.line}: ${entry.text}`);
+            line.addEventListener('click', () => jumpToNoteLine(entry.line));
+          }
+          line.className = `ide-console-line level-${entry.level || 'info'}${entry.level === 'error' ? ' is-error' : ''}${entry.level === 'warn' ? ' is-warn' : ''}${canJump ? ' is-clickable' : ''}`;
+          line.title = consoleTimeTitle(entry);
+          const time = document.createElement('span');
+          time.className = 'console-time';
+          time.textContent = consoleTimeLabel(entry);
+          const badge = document.createElement('span');
+          badge.className = 'console-badge';
+          badge.textContent = consoleLevelLabel(entry.level);
+          const text = document.createElement('span');
+          text.className = 'console-text';
+          text.textContent = entry.text;
+          line.append(time, badge, text);
+          if (entry.input) {
+            const io = document.createElement('span');
+            io.className = 'console-io';
+            io.textContent = `→ ${entry.input}`;
+            line.append(io);
+          }
+          if (entry.output) {
+            const io = document.createElement('span');
+            io.className = 'console-io';
+            io.textContent = `← ${entry.output}`;
+            line.append(io);
+          }
+          if (entry.action) {
+            const chip = document.createElement('span');
+            chip.className = 'console-action-chip';
+            chip.textContent = entry.action;
+            line.append(chip);
+          }
           return line;
         }
+        function startConsoleRelativeTimer() {
+          if (consoleRelativeTimerStarted) return;
+          consoleRelativeTimerStarted = true;
+          window.setInterval(() => {
+            const panel = document.querySelector('#ide-bottom-panel');
+            const visible = Boolean(panel && !panel.hidden && !document.body.classList.contains('console-hidden') && activeOutputTab === 'console');
+            if (!visible || !consoleRelativeTime) return;
+            consoleTimeTick++;
+            scheduleIdeRefresh(0);
+          }, 30000);
+        }
+        function ensureConsoleToolbar(view) {
+          if (view._consoleRefs) return view._consoleRefs;
+          const toolbar = document.createElement('div');
+          toolbar.className = 'console-toolbar';
+          toolbar.setAttribute('role', 'toolbar');
+          toolbar.setAttribute('aria-label', 'Console tools');
+          const search = document.createElement('input');
+          search.type = 'search';
+          search.className = 'console-search';
+          search.placeholder = 'Search console…';
+          search.setAttribute('aria-label', 'Search console');
+          search.value = consoleSearchTerm;
+          search.addEventListener('input', () => {
+            consoleSearchTerm = search.value;
+            view.dataset.signature = '';
+            renderConsoleView(view);
+          });
+          const levels = document.createElement('div');
+          levels.className = 'console-levels';
+          levels.setAttribute('role', 'group');
+          levels.setAttribute('aria-label', 'Filter by level');
+          const levelButtons = {};
+          for (const [value, label] of [['all', 'All'], ['info', 'Info'], ['warn', 'Warnings'], ['error', 'Errors']]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'console-level-button';
+            button.dataset.level = value;
+            button.textContent = label;
+            button.setAttribute('aria-pressed', String(consoleLevelFilter === value));
+            button.setAttribute('aria-label', `Show ${label.toLowerCase()} entries`);
+            button.addEventListener('click', () => {
+              consoleLevelFilter = value;
+              for (const candidate of Object.values(levelButtons)) candidate.setAttribute('aria-pressed', String(candidate === button));
+              view.dataset.signature = '';
+              renderConsoleView(view);
+            });
+            levelButtons[value] = button;
+            levels.append(button);
+          }
+          const timeButton = document.createElement('button');
+          timeButton.type = 'button';
+          timeButton.className = 'console-tool-button';
+          timeButton.textContent = 'Relative time';
+          timeButton.setAttribute('aria-pressed', String(consoleRelativeTime));
+          timeButton.title = 'Toggle between clock and relative timestamps';
+          timeButton.addEventListener('click', () => {
+            consoleRelativeTime = !consoleRelativeTime;
+            try { localStorage.setItem('math-notepad-console-relative-v1', String(consoleRelativeTime)); } catch (_) {}
+            timeButton.setAttribute('aria-pressed', String(consoleRelativeTime));
+            view.dataset.signature = '';
+            renderConsoleView(view);
+          });
+          const copyButton = document.createElement('button');
+          copyButton.type = 'button';
+          copyButton.className = 'console-tool-button';
+          copyButton.textContent = 'Copy log';
+          copyButton.addEventListener('click', () => {
+            void copyTextToClipboard(consoleEntries.map(consoleEntryPlainLine).join('\n'));
+          });
+          const exportButton = document.createElement('button');
+          exportButton.type = 'button';
+          exportButton.className = 'console-tool-button';
+          exportButton.textContent = 'Export';
+          exportButton.addEventListener('click', () => {
+            try {
+              const blob = new Blob([consoleEntries.map(consoleEntryPlainLine).join('\n')], { type: 'text/plain' });
+              const url = URL.createObjectURL(blob);
+              const anchor = document.createElement('a');
+              anchor.href = url;
+              anchor.download = 'catalyst-console.txt';
+              document.body.append(anchor);
+              anchor.click();
+              anchor.remove();
+              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (_) {}
+          });
+          const clearButton = document.createElement('button');
+          clearButton.type = 'button';
+          clearButton.className = 'console-tool-button';
+          clearButton.textContent = 'Clear';
+          clearButton.setAttribute('aria-label', 'Clear console entries for this note');
+          clearButton.addEventListener('click', () => {
+            if (!consoleEntries.length) return;
+            if (!window.confirm(`Clear ${consoleEntries.length} console ${consoleEntries.length === 1 ? 'entry' : 'entries'} for this note?`)) return;
+            consoleEntries = [];
+            persistConsoleEntries();
+            view.dataset.signature = '';
+            renderConsoleView(view);
+          });
+          toolbar.append(search, levels, timeButton, copyButton, exportButton, clearButton);
+          view._consoleRefs = { toolbar, search, levelButtons, timeButton };
+          return view._consoleRefs;
+        }
         function renderConsoleView(view) {
-          const firstId = consoleEntries[0]?.id || '';
-          const lastId = consoleEntries[consoleEntries.length - 1]?.id || '';
-          const signature = `${consoleEntries.length}:${firstId}:${lastId}`;
-          if (view.dataset.signature === signature && view.childElementCount) return;
-          const content = document.querySelector('#ide-bottom-content');
-          const shouldStick = !content || content.scrollTop + content.clientHeight >= content.scrollHeight - 36;
+          startConsoleRelativeTimer();
+          try { loadConsoleEntries(); } catch (_) {}
+          const refs = ensureConsoleToolbar(view);
+          if (!refs.toolbar.isConnected) view.prepend(refs.toolbar);
           let list = view.querySelector('.ide-console-list');
-          const renderedCount = Number(view._consoleRenderedCount) || 0;
-          const canAppend = Boolean(list)
-            && view._consoleFirstId === firstId
-            && renderedCount <= consoleEntries.length
-            && renderedCount > 0
-            && consoleEntries[renderedCount - 1]?.id === view._consoleLastRenderedId;
-          if (!consoleEntries.length) {
-            if (!list || list.childElementCount || view.querySelector('.ide-panel-empty') == null) {
-              view.replaceChildren();
-              const empty = document.createElement('div'); empty.className = 'ide-panel-empty';
-              empty.textContent = 'No console messages yet.'; view.append(empty);
-            }
-            view.dataset.signature = signature;
-            view._consoleRenderedCount = 0;
-            view._consoleFirstId = firstId;
-            view._consoleLastRenderedId = '';
-            return;
+          if (!list) {
+            list = document.createElement('div');
+            list.className = 'ide-console-list';
+            refs.toolbar.after(list);
           }
-          if (!canAppend) {
-            view.replaceChildren();
-            list = document.createElement('div'); list.className = 'ide-console-list';
-            view.append(list);
-            const start = Math.max(0, consoleEntries.length - 400);
-            const fragment = document.createDocumentFragment();
-            for (let index = start; index < consoleEntries.length; index++) fragment.append(consoleLineElement(consoleEntries[index]));
-            list.append(fragment);
-            view._consoleRenderedCount = consoleEntries.length;
-          } else {
-            const fragment = document.createDocumentFragment();
-            for (let index = renderedCount; index < consoleEntries.length; index++) fragment.append(consoleLineElement(consoleEntries[index]));
-            list.append(fragment);
-            view._consoleRenderedCount = consoleEntries.length;
+          let empty = view.querySelector('.ide-console-empty');
+          if (!empty) {
+            empty = document.createElement('div');
+            empty.className = 'ide-panel-empty ide-console-empty';
+            list.after(empty);
           }
-          view._consoleFirstId = firstId;
-          view._consoleLastRenderedId = lastId;
+          const counts = { all: consoleEntries.length, info: 0, warn: 0, error: 0 };
+          for (const entry of consoleEntries) counts[entry.level === 'warn' || entry.level === 'error' ? entry.level : 'info']++;
+          const labels = { all: 'All', info: 'Info', warn: 'Warnings', error: 'Errors' };
+          for (const [value, button] of Object.entries(refs.levelButtons)) {
+            button.textContent = `${labels[value]} (${counts[value] || 0})`;
+            button.setAttribute('aria-pressed', String(consoleLevelFilter === value));
+          }
+          const term = consoleSearchTerm.trim().toLowerCase();
+          const filtered = consoleEntries.filter(entry => {
+            const level = entry.level === 'warn' || entry.level === 'error' ? entry.level : 'info';
+            if (consoleLevelFilter !== 'all' && level !== consoleLevelFilter) return false;
+            if (!term) return true;
+            const haystack = `${entry.text || ''} ${entry.input || ''} ${entry.output || ''} ${entry.action || ''} ${level}`.toLowerCase();
+            return haystack.includes(term);
+          });
+          const signature = [consoleEntries.length, consoleEntries[0]?.id || '', consoleEntries[consoleEntries.length - 1]?.id || '', consoleLevelFilter, term, consoleRelativeTime ? 'rel' : 'abs', consoleTimeTick].join('|');
+          if (view.dataset.signature === signature) return;
+          const content = document.querySelector('#ide-bottom-content');
+          const shouldStick = !content || content.scrollTop + content.clientHeight >= content.scrollHeight - 36 || list.scrollTop + list.clientHeight >= list.scrollHeight - 36;
           view.dataset.signature = signature;
-          if (content && shouldStick) requestAnimationFrame(() => { if (activeOutputTab === 'console') content.scrollTop = content.scrollHeight; });
+          list.replaceChildren();
+          if (!consoleEntries.length) {
+            empty.hidden = false;
+            empty.textContent = 'No console messages yet.';
+          } else if (!filtered.length) {
+            empty.hidden = false;
+            empty.textContent = 'No console entries match the current filter.';
+          } else {
+            empty.hidden = true;
+            const fragment = document.createDocumentFragment();
+            for (const entry of filtered) fragment.append(consoleLineElement(entry));
+            list.append(fragment);
+          }
+          if (shouldStick) requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
         }
         function syncOutputTabButtons() {
           const graphMode = tabKind(activeNoteTab()) === 'graph';
@@ -2262,19 +2582,40 @@
           const view = document.createElement('div');
           view.className = `ide-generated-view ide-graph-console is-${activeOutputTab}`;
           if (activeOutputTab === 'latex') {
+            const toolbar = document.createElement('div');
+            toolbar.className = 'ide-latex-toolbar';
+            const count = document.createElement('span');
+            count.className = 'ide-latex-count';
+            count.textContent = `${graph.rows.length} ${graph.rows.length === 1 ? 'row' : 'rows'}`;
+            const copyAll = document.createElement('button');
+            copyAll.type = 'button';
+            copyAll.className = 'console-tool-button';
+            copyAll.textContent = 'Copy all';
+            copyAll.setAttribute('aria-label', 'Copy the whole graph as display-lines LaTeX');
+            copyAll.addEventListener('click', () => {
+              void copyTextToClipboard(graph.rows.length ? `\\displaylines{${graph.rows.map(row => String(row.latex || '')).join('\\\\')}}` : '');
+            });
+            toolbar.append(count, copyAll);
+            view.append(toolbar);
             graph.rows.forEach((row, index) => {
               const line = document.createElement('div'); line.className = 'ide-latex-row';
-              const gutter = document.createElement('span'); gutter.className = 'ide-latex-line-number'; gutter.textContent = String(index + 1);
+              const gutter = document.createElement('button'); gutter.type = 'button'; gutter.className = 'ide-latex-line-number ide-latex-gutter-button';
+              gutter.textContent = String(index + 1);
+              gutter.setAttribute('aria-label', `Go to graph expression ${index + 1}`);
+              gutter.addEventListener('click', () => {
+                const input = document.querySelector(`#graph-expression-rows .graph-expression-row[data-row-id="${row.id}"] math-field`);
+                if (input) focusGraphExpression(input);
+              });
               const code = document.createElement('code'); code.className = 'ide-latex-code'; code.textContent = String(row.latex || '').trim() || '\\text{}';
-              line.append(gutter, code); view.append(line);
+              const copyButton = document.createElement('button'); copyButton.type = 'button'; copyButton.className = 'ide-latex-copy-button'; copyButton.textContent = 'Copy';
+              copyButton.setAttribute('aria-label', `Copy LaTeX for graph expression ${index + 1}`);
+              copyButton.addEventListener('click', () => { void copyTextToClipboard(String(row.latex || '')); });
+              line.append(gutter, code, copyButton); view.append(line);
             });
           } else if (activeOutputTab === 'console') {
             const list = document.createElement('div'); list.className = 'ide-console-list';
             for (const entry of consoleEntries) {
-              const entryLine = document.createElement('div');
-              entryLine.className = `ide-console-line${entry.level === 'error' ? ' is-error' : ''}`;
-              entryLine.textContent = entry.text;
-              list.append(entryLine);
+              list.append(consoleLineElement(entry, { clickable: false }));
             }
             if (!consoleEntries.length) { const empty = document.createElement('div'); empty.className = 'ide-panel-empty'; empty.textContent = 'No console messages yet.'; view.append(empty); }
             else view.append(list);
@@ -2288,8 +2629,21 @@
               const color = graph.rows[index].color || graphRowColor(index);
               const line = document.createElement('div');
               line.className = 'ide-function-line';
-              const prefix = document.createElement('span');
-              prefix.className = 'ide-function-prefix';
+              const prefix = document.createElement('button');
+              prefix.type = 'button';
+              prefix.className = 'ide-function-prefix ide-function-jump';
+              prefix.setAttribute('aria-label', `Go to graph expression ${index + 1}`);
+              prefix.title = `Go to graph expression ${index + 1}`;
+              prefix.addEventListener('click', () => {
+                const input = document.querySelector(`#graph-expression-rows .graph-expression-row[data-row-id="${row.id}"] math-field`);
+                if (input) focusGraphExpression(input);
+              });
+              const copyButton = document.createElement('button');
+              copyButton.type = 'button';
+              copyButton.className = 'ide-latex-copy-button';
+              copyButton.textContent = 'Copy';
+              copyButton.setAttribute('aria-label', `Copy LaTeX for graph expression ${index + 1}`);
+              copyButton.addEventListener('click', () => { void copyTextToClipboard(String(row.latex || '')); });
               if (classified?.status === 'ok' && (classified.dataSets || []).length) {
                 prefix.textContent = `line ${index + 1} (data set): `;
                 const points = (classified.dataSets || []).flatMap(set => set.points || []).map(([x, y]) => `(${x},${y})`).join(' ');
@@ -2305,8 +2659,17 @@
               } else {
                 prefix.textContent = `line ${index + 1} (invalid): `;
                 const body = document.createElement('span'); body.className = 'ide-function-body'; body.textContent = text;
-                line.append(prefix, body);
+                const reason = classified?.error || classified?.message || 'Could not classify this expression as a graph.';
+                const badge = document.createElement('span');
+                badge.className = 'console-badge ide-function-warn';
+                badge.textContent = 'WARN';
+                badge.title = reason;
+                const reasonText = document.createElement('span');
+                reasonText.className = 'ide-function-warn-reason';
+                reasonText.textContent = reason;
+                line.append(prefix, body, badge, reasonText);
               }
+              line.append(copyButton);
               view.append(line);
             });
             if (!view.childElementCount) { const empty = document.createElement('div'); empty.className = 'ide-panel-empty'; empty.textContent = 'No functions yet. Type an expression in the graph sidebar.'; view.append(empty); }
@@ -2324,6 +2687,8 @@
             activeOutputTab = 'latex';
           }
           syncOutputTabButtons();
+          const staleLatexToolbar = content?.querySelector('.ide-latex-toolbar');
+          if (staleLatexToolbar && !(activeOutputTab === 'latex' && !graphMode)) staleLatexToolbar.remove();
           if (content && graphMode) {
             content.dataset.output = activeOutputTab;
             if (latexSource) latexSource.hidden = true;
@@ -2345,6 +2710,28 @@
           });
           if (activeOutputTab === 'latex') {
             removeViews();
+            let latexToolbar = content.querySelector('.ide-latex-toolbar');
+            if (!latexToolbar) {
+              latexToolbar = document.createElement('div');
+              latexToolbar.className = 'ide-latex-toolbar';
+              const count = document.createElement('span');
+              count.className = 'ide-latex-count';
+              count.setAttribute('aria-live', 'polite');
+              const copyAll = document.createElement('button');
+              copyAll.type = 'button';
+              copyAll.className = 'console-tool-button';
+              copyAll.textContent = 'Copy all';
+              copyAll.setAttribute('aria-label', 'Copy the whole note as display-lines LaTeX');
+              copyAll.addEventListener('click', () => {
+                const allRows = latexToolbar._rows || [];
+                void copyTextToClipboard(allRows.length ? `\\displaylines{${allRows.join('\\\\')}}` : '');
+              });
+              latexToolbar.append(count, copyAll);
+              latexToolbar._countEl = count;
+              content.insertBefore(latexToolbar, preview);
+            }
+            latexToolbar._rows = rows;
+            latexToolbar._countEl.textContent = `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`;
             if (preview) {
               preview.hidden = false;
               if (preview.dataset.mode !== 'rows') {
@@ -2359,10 +2746,11 @@
           }
           if (preview) preview.hidden = true;
           if (activeOutputTab === 'autosolve') {
-            removeViews();
-            const view = document.createElement('div'); view.className = 'ide-generated-view';
-            renderAutoSolvePreview(view);
-            content.append(view);
+            const existing = content.querySelector('.ide-repl-view');
+            const view = existing || createIdeReplWorkspace();
+            removeViews(view);
+            if (!view.isConnected) content.append(view);
+            renderRepl(view);
             return;
           }
           if (activeOutputTab === 'variables') {
@@ -2387,64 +2775,581 @@
           if (!view.isConnected) content.append(view);
           updateIdeGraphWorkspace(view, rows);
         }
-        function renderAutoSolvePreview(target) {
-          const adapter=globalThis.MathNoteMathLiveAdapter, engine=globalThis.MathNoteMathEngine;
-          const state=adapter?.readDocument(field);
-          if(!state||state.status!=='ok'||!engine){target.textContent='Auto Solve engine is loading.';return;}
-          const rows=state.rows;
-          const functions=adapter.readFunctionContext(rows,engine);
-          const definitions=readActiveDefinitions();
-          target.replaceChildren();
-          rows.forEach((raw, rowIndex)=>{
-            let row=String(raw||'').trim();
-            const left=document.createElement('math-field');left.setAttribute('read-only','');left.setAttribute('virtual-keyboard-mode','off');left.className='ide-auto-math';
-            const line=document.createElement('div');line.className='ide-auto-row';
-            const gutter=document.createElement('span');gutter.className='ide-auto-line-number';gutter.textContent=String(rowIndex+1);
-            line.append(gutter);
-            if(!row){left.value='';line.classList.add('is-empty');line.append(left);target.append(line);return;}
-            row=adapter.stripAutosolveAnswerMarkers(row).trim();
-            const trigger=adapter.findTrigger(row);
-            // An already-inserted answer is shown as-is. Do not echo the
-            // command row (=MIDT, =POLYN, ...) once Auto Solve has replaced it.
-            const isInsertedAnswer = Boolean(lastAutosolveState
-              && lastAutosolveState.triggerIndex === rowIndex
-              && row === String(lastAutosolveState.resultLatex || '').trim());
-            const visibleRow=isInsertedAnswer ? row : row.replace(/(?:==|\.==|=)\s*$/,'').trim();
-            let expression=isInsertedAnswer ? '' : (trigger?.inlineExpression||visibleRow);
-            if(trigger?.kind==='recommend'||trigger?.kind==='decimal')expression=trigger.inlineExpression||'';
-            expression=expression.replace(/(?:\\text\{)?(?:==|\.==|=)\s*\}?\s*$/,'').trim();
-            left.value=visibleRow||'';
-            let resultLatex='';
-            try {
-              if(!isInsertedAnswer&&autoSolveSettings.enabled!==false&&trigger?.kind!=='pending-command'&&expression&&!/^\s*[a-zA-Z]\s*\([^)]*\)\s*=/.test(expression)) {
-                for(const [variable,definition] of Object.entries(definitions)) expression=expression.replace(new RegExp(`(?<![A-Za-z\\\\])${variable}(?![A-Za-z])`,'g'),`\\left(${definition.value}\\right)`);
-                if(trigger?.command?.actionId==='series.sum'||trigger?.command?.actionId==='series.term') {
-                  const normalized=adapter.normalizeInput(expression,engine);
-                  if(normalized.status==='ok') { const series=engine.evaluateSeries({expression:normalized.latex,operation:trigger.command.actionId==='series.sum'?'sum':'term',index:trigger.commandArgument?.index,context:{functions},settings:autoSolveSettings}); if(series.status==='success')resultLatex=series.resultLatex; }
-                } else if(trigger?.kind==='decimal') {
-                  const normalized=adapter.normalizeInput(expression,engine);
-                  if(normalized.status==='ok') { const decimal=engine.evaluate({latex:normalized.latex,context:{functions},mode:'decimal',settings:autoSolveSettings}); if(decimal.status==='ok')resultLatex=decimal.resultLatex||''; }
-                } else {
-                  const normalized=adapter.normalizeInput(expression,engine);
-                  if(normalized.status==='ok') {
-                    const analysis=engine.analyze({expression:normalized.latex,sourceFormat:'mathlive-latex',context:{functions},settings:autoSolveSettings});
-                    const actions=adapter.rankActions(analysis.actions||[],{decimals:autoSolveSettings.mode==='decimal',expression:normalized.latex});
-                    const requested=trigger?.command?.actionId;
-                    const action=actions.find(candidate=>candidate.id===requested)||actions[0];
-                    if(action) { const computed=engine.compute({expression:normalized.latex,actionId:action.id,sourceFormat:'mathlive-latex',context:{functions},settings:autoSolveSettings}); if(computed.status==='success')resultLatex=computed.resultLatex||''; }
-                  }
-                }
+        // ---- Auto Solve REPL (the Auto Solve tab) ----
+        // A persistent single-input REPL: history anchored above a pinned
+        // input line. The view element is reused across refreshes so typing
+        // in the note never steals focus from (or loses) the REPL input.
+        const replStorageKey = 'math-notepad-repl-history-v1';
+        let replLoadedNoteId = null;
+        let replInputHistory = [];
+        let replHistoryCursor = -1;
+        let replHistoryDraft = '';
+        let replAngleOverride = '';
+        const replExchangesByNote = {};
+        const replResultsByNote = {};
+        function replNoteKey() { return currentId || 'draft'; }
+        function replExchanges() { return replExchangesByNote[replNoteKey()] ||= []; }
+        function replResults() { return replResultsByNote[replNoteKey()] ||= []; }
+        function replAngleUnit() {
+          const select = document.querySelector('#graph-angle-unit');
+          if (select?.value === 'degrees') return 'deg';
+          if (select?.value === 'radians') return 'rad';
+          return replAngleOverride || 'deg';
+        }
+        function setReplAngleUnit(unit) {
+          const normalized = unit === 'deg' || unit === 'degrees' ? 'deg' : 'rad';
+          replAngleOverride = normalized;
+          const select = document.querySelector('#graph-angle-unit');
+          if (select) select.value = normalized === 'deg' ? 'degrees' : 'radians';
+          return normalized;
+        }
+        function loadReplInputHistory() {
+          if (replLoadedNoteId === currentId) return;
+          replLoadedNoteId = currentId;
+          replHistoryCursor = -1;
+          replHistoryDraft = '';
+          const all = readStoredJson(replStorageKey, {});
+          replInputHistory = currentId && Array.isArray(all[currentId])
+            ? all[currentId].filter(value => typeof value === 'string').slice(-50)
+            : [];
+        }
+        function persistReplInputHistory() {
+          if (!currentId) return;
+          const all = readStoredJson(replStorageKey, {});
+          all[currentId] = replInputHistory.slice(-50);
+          try { localStorage.setItem(replStorageKey, JSON.stringify(all)); } catch (_) {}
+        }
+        function pushReplExchange(exchange) {
+          const entry = { ...exchange, id: makeId() };
+          const list = replExchanges();
+          list.push(entry);
+          if (list.length > 200) list.splice(0, list.length - 200);
+          return entry;
+        }
+        function replPlainToLatex(text) {
+          // The REPL input is plain text, while the engine expects the
+          // LaTeX-ish form MathLive produces. Translate the common
+          // function spellings: sqrt(2) -> \sqrt{2}, sin(x) -> \sin(x).
+          const convertRoots = value => {
+            let result = ''; let index = 0;
+            while (index < value.length) {
+              const match = value.slice(index).match(/^(sqrt|cbrt)\s*\(/i);
+              if (!match) { result += value[index++]; continue; }
+              const openIndex = index + match[0].length - 1;
+              let depth = 0, end = -1;
+              for (let cursor = openIndex; cursor < value.length; cursor++) {
+                if (value[cursor] === '(') depth++;
+                else if (value[cursor] === ')' && --depth === 0) { end = cursor; break; }
               }
-            } catch(_) {}
-            line.append(left);
-            if(resultLatex&&!isInsertedAnswer){
-              const equals=document.createElement('span');equals.className='ide-auto-equals';equals.textContent='=';
-              const resultField=document.createElement('math-field');resultField.setAttribute('read-only','');resultField.setAttribute('virtual-keyboard-mode','off');resultField.className='ide-auto-math ide-auto-result';resultField.value=resultLatex;
-              line.append(equals,resultField);
+              if (end < 0) { result += value.slice(index); break; }
+              const inner = convertRoots(value.slice(openIndex + 1, end));
+              result += match[1].toLowerCase() === 'sqrt' ? `\\sqrt{${inner}}` : `\\sqrt[3]{${inner}}`;
+              index = end + 1;
             }
-            target.append(line);
+            return result;
+          };
+          let converted = convertRoots(String(text || ''));
+          converted = converted.replace(/\b(sin|cos|tan|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|abs|min|max)\s*(?=\()/gi, '\\$1');
+          converted = converted.replace(/\bpi\b/g, '\\pi');
+          return converted;
+        }
+        function replLatexToPlain(latex) {
+          try {
+            const spoken = globalThis.MathLive?.convertLatexToSpeakableText?.(latex);
+            if (typeof spoken === 'string' && spoken.trim()) return spoken.trim();
+          } catch (_) {}
+          return String(latex || '')
+            .replace(/\\left|\\right/g, '')
+            .replace(/\\[A-Za-z]+/g, ' ')
+            .replace(/[{}]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim() || String(latex || '');
+        }
+        function replErrorExchange(text, message) {
+          pushReplExchange({ kind: 'error', text: message });
+          recordConsoleEntry('error', `REPL error [${message}]`, { tab: 'autosolve', action: 'repl-error', input: text, output: message });
+        }
+        function replAudit(text, output, action = 'repl-eval', level = 'info') {
+          recordConsoleEntry(level, `REPL: ${text}`, { tab: 'autosolve', action, input: text, output });
+        }
+        function previewRowResult(raw, rowIndex, definitions, functions) {
+          const adapter = globalThis.MathNoteMathLiveAdapter, engine = globalThis.MathNoteMathEngine;
+          if (!adapter || !engine) return '';
+          let row = String(raw || '').trim();
+          if (!row) return '';
+          row = adapter.stripAutosolveAnswerMarkers(row).trim();
+          const trigger = adapter.findTrigger(row);
+          if (!trigger || trigger.kind === 'pending-command') return '';
+          const visibleRow = row.replace(/(?:==|\.==|=)\s*$/, '').trim();
+          let expression = trigger.inlineExpression || visibleRow;
+          if (trigger.kind === 'recommend' || trigger.kind === 'decimal') expression = trigger.inlineExpression || '';
+          expression = expression.replace(/(?:\\text\{)?(?:==|\.==|=)\s*\}?\s*$/, '').trim();
+          if (!expression || autoSolveSettings.enabled === false) return '';
+          if (/^\s*[a-zA-Z]\s*\([^)]*\)\s*=/.test(expression)) return '';
+          try {
+            for (const [variable, definition] of Object.entries(definitions || {})) {
+              expression = expression.replace(new RegExp(`(?<![A-Za-z\\\\])${variable}(?![A-Za-z])`, 'g'), `\\left(${definition.value}\\right)`);
+            }
+            const settings = { ...autoSolveSettings, angleUnit: replAngleUnit() };
+            if (trigger.command?.actionId === 'series.sum' || trigger.command?.actionId === 'series.term') {
+              const normalized = adapter.normalizeInput(expression, engine);
+              if (normalized.status === 'ok') {
+                const series = engine.evaluateSeries({ expression: normalized.latex, operation: trigger.command.actionId === 'series.sum' ? 'sum' : 'term', index: trigger.commandArgument?.index, context: { functions }, settings });
+                if (series.status === 'success') return series.resultLatex || '';
+              }
+              return '';
+            }
+            const normalized = adapter.normalizeInput(expression, engine);
+            if (normalized.status !== 'ok') return '';
+            if (trigger.kind === 'decimal') {
+              const decimal = engine.evaluate({ latex: normalized.latex, context: { functions }, mode: 'decimal', settings });
+              return decimal.status === 'ok' ? (decimal.resultLatex || '') : '';
+            }
+            const analysis = engine.analyze({ expression: normalized.latex, sourceFormat: 'mathlive-latex', context: { functions }, settings });
+            const actions = adapter.rankActions(analysis.actions || [], { decimals: autoSolveSettings.mode === 'decimal', expression: normalized.latex });
+            const requested = trigger.command?.actionId;
+            const action = actions.find(candidate => candidate.id === requested) || actions[0];
+            if (!action) return '';
+            const computed = engine.compute({ expression: normalized.latex, actionId: action.id, sourceFormat: 'mathlive-latex', context: { functions }, settings });
+            const resolved = computed && typeof computed.then === 'function' ? null : computed;
+            return resolved?.status === 'success' ? (resolved.resultLatex || '') : '';
+          } catch (_) { return ''; }
+        }
+        function insertReplResult(view, result) {
+          const adapter = globalThis.MathNoteMathLiveAdapter;
+          if (!adapter || !result?.latex) return false;
+          const doc = adapter.readDocument(field);
+          if (doc.status !== 'ok') {
+            replErrorExchange(result.input || '', 'The note could not be read, so the result was not inserted.');
+            renderRepl(view);
+            return false;
+          }
+          let triggerIndex = caretRowIndex();
+          if (!Number.isInteger(triggerIndex) || triggerIndex < 0 || triggerIndex >= doc.rows.length) triggerIndex = doc.rows.length - 1;
+          const rawRow = String(doc.rows[triggerIndex] || '');
+          const trigger = adapter.findTrigger?.(rawRow);
+          const inlineExpression = (trigger?.inlineExpression ?? adapter.stripAutosolveAnswerMarkers(rawRow)).trim();
+          let inserted;
+          try {
+            // insertResult replaces the field value; on a fresh field that
+            // would overwrite the only undo snapshot MathLive keeps. Record
+            // the current state first so one Ctrl/Cmd+Z undoes the insert.
+            try { field._mathfield?.snapshot?.('repl-insert'); } catch (_) {}
+            try { if (typeof field.snapshot === 'function') field.snapshot('repl-insert'); } catch (_) {}
+            inserted = adapter.insertResult(field, { status: 'success', resultLatex: result.latex }, {
+              expectedValue: doc.value,
+              noteId: currentId,
+              getCurrentNoteId: () => currentId,
+              rows: doc.rows,
+              triggerIndex,
+              inlineExpression: inlineExpression || undefined,
+              wrapped: doc.wrapped,
+              bareTrigger: Boolean(inlineExpression),
+              resultOnly: false,
+              expressionLatex: inlineExpression
+            });
+          } catch (_) { inserted = { status: 'invalid', error: 'The result could not be inserted into the note.' }; }
+          if (!inserted || inserted.status !== 'ok') {
+            replErrorExchange(result.input || '', inserted?.error || 'The result could not be inserted. The note was left unchanged.');
+            renderRepl(view);
+            return false;
+          }
+          pushReplExchange({ kind: 'info', text: 'Inserted into the note.' });
+          recordConsoleEntry('info', `REPL inserted result [${result.latex}]`, { tab: 'autosolve', action: 'repl-insert', input: result.input || '', output: result.latex });
+          autosolveSuppression = null;
+          showAutosolveFeedback();
+          saveDraft(); scheduleDraftSave(0);
+          if (typeof refreshIdePanels === 'function') refreshIdePanels();
+          if (typeof updateIdeStatus === 'function') updateIdeStatus();
+          try { field.focus(); } catch (_) {}
+          return true;
+        }
+        function clearNoteVariablesForRepl() {
+          const adapter = globalThis.MathNoteMathLiveAdapter;
+          const doc = adapter?.readDocument(field);
+          if (!doc || doc.status !== 'ok') return 0;
+          const state = currentVariableState(doc.rows);
+          if (!state.activeList.length) return 0;
+          const rows = doc.rows.slice();
+          for (const def of state.activeList) rows[def.rowIndex] = `${def.variable}=`;
+          try {
+            field.value = doc.wrapped ? `\\displaylines{${rows.join('\\\\')}}` : rows.join('\\\\');
+          } catch (_) { return 0; }
+          syncVariableDefinitions({ color: true, log: true });
+          return state.activeList.length;
+        }
+        async function handleReplMath(view, text) {
+          const adapter = globalThis.MathNoteMathLiveAdapter, engine = globalThis.MathNoteMathEngine;
+          if (!adapter || !engine) { replErrorExchange(text, 'The Auto Solve engine is loading.'); return; }
+          const results = replResults();
+          let missing = null;
+          const substituted = replPlainToLatex(text).replace(/\bans(\d*)\b|_/gi, (match, num) => {
+            let index;
+            if (match === '_') index = results.length - 1;
+            else if (num) index = results.length - Number(num);
+            else index = results.length - 1;
+            const result = results[index];
+            if (!result) { missing = match; return match; }
+            return `\\left(${result.latex}\\right)`;
           });
-          if(!target.childElementCount)target.textContent='Type math in the note to see live Auto Solve results.';
+          if (missing) {
+            replErrorExchange(text, `"${missing}" has no result yet - evaluate an expression first, then it refers to that answer.`);
+            return;
+          }
+          try {
+            const state = currentVariableState();
+            const rows = state.rows;
+            const functions = adapter.readFunctionContext(rows, engine);
+            let bound = new Set();
+            try { bound = autosolveBoundVariables(substituted); } catch (_) {}
+            let expression = substituted;
+            for (const def of state.activeList) {
+              if (def.isFunction || bound.has(def.variable)) continue;
+              expression = expression.replace(new RegExp(`(?<![A-Za-z\\\\])${def.variable}(?![A-Za-z])`, 'g'), `\\left(${def.value}\\right)`);
+            }
+            const settings = { ...autoSolveSettings, angleUnit: replAngleUnit() };
+            const normalized = adapter.normalizeInput(expression, engine);
+            if (normalized.status !== 'ok') throw new Error(normalized.error || 'That expression contains text rather than one isolated math expression.');
+            // Prefer a direct exact evaluation when it actually changes the
+            // expression; fall back to the ranked Auto Solve actions for
+            // equations, factoring, roots and the like.
+            let exactLatex = '';
+            try {
+              let exact = engine.evaluate({ latex: normalized.latex, context: { functions }, mode: 'exact', settings });
+              if (exact && typeof exact.then === 'function') exact = await exact;
+              if (exact?.status === 'ok' && exact.resultLatex) exactLatex = String(exact.resultLatex).trim();
+            } catch (_) {}
+            let latex = '';
+            let plain = '';
+            let actionId = 'function.evaluate.exact';
+            if (exactLatex && exactLatex.replace(/\s/g, '') !== normalized.latex.replace(/\s/g, '')) {
+              latex = exactLatex;
+              plain = replLatexToPlain(latex);
+            } else {
+              const analysis = engine.analyze({ expression: normalized.latex, sourceFormat: 'mathlive-latex', context: { functions }, settings });
+              const actions = adapter.rankActions(analysis.actions || [], { decimals: autoSolveSettings.mode === 'decimal', expression: normalized.latex });
+              const action = actions[0];
+              if (!action) throw new Error(analysis.error || 'No verified action is available for that expression.');
+              let computed = engine.compute({ expression: normalized.latex, actionId: action.id, sourceFormat: 'mathlive-latex', context: { functions }, settings });
+              if (computed && typeof computed.then === 'function') computed = await computed;
+              if (!computed || computed.status !== 'success' || !computed.resultLatex) {
+                throw new Error(computed?.error || 'That expression could not be evaluated safely.');
+              }
+              latex = String(computed.resultLatex).trim();
+              plain = computed.resultPlainText || replLatexToPlain(latex);
+              actionId = action.id;
+              // Exact forms like \sqrt{2} simplify to themselves, so the
+              // engine reports "no change" and only offers a decimal. Show
+              // the exact form as the result and let the decimal line below
+              // carry the approximation.
+              if (/^-?\d+(\.\d+)?$/.test(latex.replace(/\s/g, '')) && /\\/.test(normalized.latex)) {
+                latex = normalized.latex.trim();
+                plain = replLatexToPlain(latex);
+              }
+            }
+            const result = { input: text, latex, plain, actionId };
+            results.push(result);
+            lastCopyableResultLatex = latex;
+            pushReplExchange({ kind: 'result', input: text, latex, plain, actionId });
+            if (!/^-?\d+(\.\d+)?$/.test(latex.replace(/\s/g, ''))) {
+              try {
+                let decimal = engine.evaluate({ latex: normalized.latex, context: { functions }, mode: 'decimal', settings });
+                if (decimal && typeof decimal.then === 'function') decimal = await decimal;
+                if (decimal?.status === 'ok' && decimal.resultLatex && decimal.resultLatex !== latex) {
+                  pushReplExchange({ kind: 'decimal', input: text, latex: decimal.resultLatex, plain: decimal.resultLatex });
+                }
+              } catch (_) {}
+            }
+            replAudit(text, latex, 'repl-eval');
+          } catch (error) {
+            replErrorExchange(text, `Error: ${error?.message || 'That expression could not be evaluated.'}`);
+          }
+        }
+        async function handleReplSubmission(view, text) {
+          const lower = text.trim().toLowerCase().replace(/\s+/g, ' ');
+          if (lower === 'help') {
+            pushReplExchange({ kind: 'info', text: 'Commands: vars, clear vars, copy, copy plain, deg, rad, history, help. ans and _ mean the last result; ans1, ans2 are earlier results. Type an expression and press Enter to evaluate it.' });
+            replAudit(text, 'help', 'repl-eval');
+            return;
+          }
+          if (lower === 'vars') {
+            const state = currentVariableState();
+            const lines = state.activeList.map(def => `${def.displayName || def.variable} = ${def.displayValue}`);
+            pushReplExchange({ kind: 'info', text: lines.length ? lines.join('\n') : 'No variables defined.' });
+            replAudit(text, lines.join(', ') || '(none)', 'repl-eval');
+            return;
+          }
+          if (lower === 'clear vars') {
+            const count = clearNoteVariablesForRepl();
+            pushReplExchange({ kind: 'info', text: count ? `Cleared ${count} variable${count === 1 ? '' : 's'}.` : 'No variables to clear.' });
+            replAudit(text, `cleared ${count}`, 'repl-eval');
+            return;
+          }
+          if (lower === 'copy' || lower === 'copy plain') {
+            const results = replResults();
+            const last = results[results.length - 1];
+            if (!last) { replErrorExchange(text, 'No result to copy yet.'); return; }
+            const value = lower === 'copy plain' ? (last.plain || replLatexToPlain(last.latex)) : last.latex;
+            await copyTextToClipboard(value);
+            pushReplExchange({ kind: 'info', text: lower === 'copy plain' ? 'Copied the last result as plain text.' : 'Copied the last result as LaTeX.' });
+            replAudit(text, value, 'repl-eval');
+            return;
+          }
+          if (lower === 'deg' || lower === 'rad') {
+            const unit = setReplAngleUnit(lower);
+            pushReplExchange({ kind: 'info', text: `Angle unit set to ${unit}.` });
+            replAudit(text, unit, 'repl-eval');
+            return;
+          }
+          if (lower === 'history') {
+            const inputs = replExchanges().filter(entry => entry.kind === 'input').slice(-10);
+            pushReplExchange({ kind: 'info', text: inputs.length ? inputs.map((entry, index) => `${index + 1}. ${entry.input}`).join('\n') : 'No REPL history yet.' });
+            replAudit(text, 'history', 'repl-eval');
+            return;
+          }
+          if (/^[A-Za-z][A-Za-z ]*$/.test(text) && !/^(sin|cos|tan|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|sqrt|exp|abs|min|max)$/i.test(text.trim())) {
+            replErrorExchange(text, 'Unknown command — try: vars, copy, deg, rad, help');
+            return;
+          }
+          await handleReplMath(view, text);
+        }
+        async function submitRepl(view, input) {
+          const text = String(input?.value || '').trim();
+          if (!text) return; // empty submit is a no-op
+          if (input) input.value = '';
+          replHistoryCursor = -1;
+          replHistoryDraft = '';
+          if (replInputHistory[replInputHistory.length - 1] !== text) {
+            replInputHistory.push(text);
+            if (replInputHistory.length > 50) replInputHistory.splice(0, replInputHistory.length - 50);
+            persistReplInputHistory();
+          }
+          pushReplExchange({ kind: 'input', input: text });
+          await handleReplSubmission(view, text);
+          if (view) view._replHistorySig = '';
+          renderRepl(view);
+          try { input?.focus(); } catch (_) {}
+        }
+        function createIdeReplWorkspace() {
+          const view = document.createElement('div');
+          view.className = 'ide-generated-view ide-repl-view';
+          const header = document.createElement('div');
+          header.className = 'repl-header';
+          const angleGroup = document.createElement('div');
+          angleGroup.className = 'repl-angle';
+          angleGroup.setAttribute('role', 'group');
+          angleGroup.setAttribute('aria-label', 'Angle unit');
+          const degButton = document.createElement('button');
+          degButton.type = 'button'; degButton.className = 'repl-angle-button'; degButton.dataset.angle = 'deg'; degButton.textContent = 'deg';
+          degButton.setAttribute('aria-label', 'Degrees');
+          const radButton = document.createElement('button');
+          radButton.type = 'button'; radButton.className = 'repl-angle-button'; radButton.dataset.angle = 'rad'; radButton.textContent = 'rad';
+          radButton.setAttribute('aria-label', 'Radians');
+          for (const button of [degButton, radButton]) {
+            button.addEventListener('click', () => { setReplAngleUnit(button.dataset.angle); renderRepl(view); });
+          }
+          angleGroup.append(degButton, radButton);
+          const count = document.createElement('span');
+          count.className = 'repl-count';
+          count.setAttribute('aria-live', 'polite');
+          const clearButton = document.createElement('button');
+          clearButton.type = 'button';
+          clearButton.className = 'repl-clear-button ui-button';
+          clearButton.textContent = 'Clear';
+          clearButton.setAttribute('aria-label', 'Clear REPL history');
+          clearButton.addEventListener('click', () => {
+            replExchangesByNote[replNoteKey()] = [];
+            replResultsByNote[replNoteKey()] = [];
+            view._replHistorySig = '';
+            renderRepl(view);
+          });
+          header.append(angleGroup, count, clearButton);
+          const strip = document.createElement('div');
+          strip.className = 'repl-strip';
+          strip.setAttribute('aria-label', 'Current line preview');
+          const history = document.createElement('div');
+          history.className = 'repl-history';
+          history.setAttribute('role', 'log');
+          history.setAttribute('aria-label', 'REPL history');
+          const form = document.createElement('form');
+          form.className = 'repl-form';
+          const prompt = document.createElement('span');
+          prompt.className = 'repl-prompt';
+          prompt.setAttribute('aria-hidden', 'true');
+          prompt.textContent = '>';
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'repl-input';
+          input.setAttribute('aria-label', 'Auto Solve REPL');
+          input.placeholder = 'Type an expression, or help';
+          input.autocomplete = 'off';
+          input.autocapitalize = 'off';
+          input.autocorrect = 'off';
+          input.spellcheck = false;
+          form.append(prompt, input);
+          form.addEventListener('submit', event => { event.preventDefault(); void submitRepl(view, input); });
+          input.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+              event.preventDefault(); event.stopImmediatePropagation();
+              try { field.focus(); } catch (_) {}
+              return;
+            }
+            if (event.key === 'ArrowUp') {
+              event.preventDefault(); event.stopImmediatePropagation();
+              if (!replInputHistory.length) return;
+              if (replHistoryCursor < 0) replHistoryDraft = input.value;
+              if (replHistoryCursor < replInputHistory.length - 1) replHistoryCursor++;
+              input.value = replInputHistory[replInputHistory.length - 1 - replHistoryCursor] || '';
+              try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
+              return;
+            }
+            if (event.key === 'ArrowDown') {
+              event.preventDefault(); event.stopImmediatePropagation();
+              if (replHistoryCursor < 0) return;
+              if (replHistoryCursor > 0) {
+                replHistoryCursor--;
+                input.value = replInputHistory[replInputHistory.length - 1 - replHistoryCursor] || '';
+              } else {
+                replHistoryCursor = -1;
+                input.value = replHistoryDraft || '';
+              }
+              try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
+            }
+          });
+          view.append(header, strip, history, form);
+          view._replRefs = { input, historyEl: history, countEl: count, stripEl: strip, degButton, radButton };
+          return view;
+        }
+        function renderReplStrip(view) {
+          const refs = view._replRefs;
+          if (!refs) return;
+          const adapter = globalThis.MathNoteMathLiveAdapter, engine = globalThis.MathNoteMathEngine;
+          const strip = refs.stripEl;
+          if (!adapter || !engine) {
+            if (strip.dataset.signature !== 'loading') { strip.dataset.signature = 'loading'; strip.textContent = 'Auto Solve engine is loading.'; }
+            return;
+          }
+          const state = adapter.readDocument(field);
+          const rows = state.status === 'ok' ? state.rows : [];
+          const caret = Number.isInteger(caretRowIndex()) ? caretRowIndex() : Math.max(0, rows.length - 1);
+          const raw = String(rows[caret] || '');
+          let definitions = {};
+          try { definitions = readActiveDefinitions(); } catch (_) {}
+          const defSig = Object.entries(definitions).map(([name, def]) => `${name}=${def.value || def.source || ''}`).join('|');
+          const signature = `${currentId || ''}|${caret}|${raw}|${defSig}|${replAngleUnit()}`;
+          if (strip.dataset.signature === signature && strip.childElementCount) return;
+          strip.dataset.signature = signature;
+          strip.replaceChildren();
+          if (!raw.trim()) {
+            const empty = document.createElement('span');
+            empty.className = 'repl-strip-empty';
+            empty.textContent = `Line ${caret + 1}: empty`;
+            strip.append(empty);
+            return;
+          }
+          const stripped = adapter.stripAutosolveAnswerMarkers(raw).trim();
+          const visible = stripped.replace(/(?:==|\.==|=)\s*$/, '').trim();
+          const line = document.createElement('div');
+          line.className = 'repl-strip-row';
+          const gutter = document.createElement('span');
+          gutter.className = 'ide-auto-line-number';
+          gutter.textContent = String(caret + 1);
+          const left = document.createElement('math-field');
+          left.setAttribute('read-only', '');
+          left.setAttribute('virtual-keyboard-mode', 'off');
+          left.className = 'ide-auto-math';
+          left.value = visible || stripped;
+          line.append(gutter, left);
+          try {
+            const functions = adapter.readFunctionContext(rows, engine);
+            const resultLatex = previewRowResult(raw, caret, definitions, functions);
+            if (resultLatex) {
+              const equals = document.createElement('span');
+              equals.className = 'ide-auto-equals';
+              equals.textContent = '=';
+              const resultField = document.createElement('math-field');
+              resultField.setAttribute('read-only', '');
+              resultField.setAttribute('virtual-keyboard-mode', 'off');
+              resultField.className = 'ide-auto-math ide-auto-result';
+              resultField.value = resultLatex;
+              line.append(equals, resultField);
+            }
+          } catch (_) {}
+          strip.append(line);
+        }
+        function renderRepl(view) {
+          if (!view) return;
+          loadReplInputHistory();
+          const refs = view._replRefs;
+          if (!refs) return;
+          const unit = replAngleUnit();
+          refs.degButton.setAttribute('aria-pressed', String(unit === 'deg'));
+          refs.radButton.setAttribute('aria-pressed', String(unit === 'rad'));
+          const results = replResults();
+          refs.countEl.textContent = `${results.length} ${results.length === 1 ? 'result' : 'results'}`;
+          renderReplStrip(view);
+          const exchanges = replExchanges();
+          const signature = exchanges.map(entry => entry.id).join(',');
+          if (view._replHistorySig === signature && refs.historyEl.childElementCount) return;
+          view._replHistorySig = signature;
+          refs.historyEl.replaceChildren();
+          if (!exchanges.length) {
+            const empty = document.createElement('div');
+            empty.className = 'ide-panel-empty';
+            empty.textContent = 'No REPL runs yet. Type 2+3 below and press Enter.';
+            refs.historyEl.append(empty);
+            return;
+          }
+          for (const entry of exchanges) {
+            if (entry.kind === 'input') {
+              const line = document.createElement('div');
+              line.className = 'repl-line repl-input-line';
+              line.textContent = `> ${entry.input || ''}`;
+              refs.historyEl.append(line);
+            } else if (entry.kind === 'result') {
+              const line = document.createElement('div');
+              line.className = 'repl-line repl-result-line';
+              const math = document.createElement('math-field');
+              math.setAttribute('read-only', '');
+              math.setAttribute('virtual-keyboard-mode', 'off');
+              math.className = 'ide-auto-math ide-auto-result';
+              math.value = entry.latex || '';
+              math.setAttribute('aria-label', `Result: ${entry.plain || entry.latex || ''}`);
+              const actions = document.createElement('span');
+              actions.className = 'repl-result-actions';
+              const insertButton = document.createElement('button');
+              insertButton.type = 'button';
+              insertButton.className = 'repl-action-button';
+              insertButton.textContent = 'Insert';
+              insertButton.setAttribute('aria-label', 'Insert result into the note at the caret');
+              insertButton.addEventListener('click', () => insertReplResult(view, entry));
+              const copyButton = document.createElement('button');
+              copyButton.type = 'button';
+              copyButton.className = 'repl-action-button';
+              copyButton.textContent = 'Copy';
+              copyButton.setAttribute('aria-label', 'Copy result as LaTeX');
+              copyButton.addEventListener('click', () => { void copyTextToClipboard(entry.latex || ''); });
+              actions.append(insertButton, copyButton);
+              line.append(math, actions);
+              refs.historyEl.append(line);
+            } else if (entry.kind === 'decimal') {
+              const line = document.createElement('div');
+              line.className = 'repl-line repl-decimal-line';
+              line.textContent = `≈ ${entry.plain || entry.latex || ''}`;
+              refs.historyEl.append(line);
+            } else if (entry.kind === 'error') {
+              const line = document.createElement('div');
+              line.className = 'repl-line is-error';
+              line.textContent = entry.text || '';
+              refs.historyEl.append(line);
+            } else {
+              const line = document.createElement('div');
+              line.className = 'repl-line repl-info-line';
+              line.textContent = entry.text || '';
+              refs.historyEl.append(line);
+            }
+          }
+          requestAnimationFrame(() => { refs.historyEl.scrollTop = refs.historyEl.scrollHeight; });
         }
         function updateIdeStatus() {
           let rows, plain;
@@ -2509,7 +3414,132 @@
           if (consoleStatusTimer) return;
           consoleStatusTimer = window.setTimeout(() => { consoleStatusTimer = 0; updateIdeStatus(); }, 120);
         }
-        function recordConsoleEntry(level, text) {
+        let consoleRelativeTime = false;
+        try { consoleRelativeTime = localStorage.getItem('math-notepad-console-relative-v1') === 'true'; } catch (_) {}
+        let consoleTimeTick = 0; // bumped every 30s while the panel is visible
+        function formatConsoleTime(at) {
+          const date = new Date(at);
+          if (Number.isNaN(date.getTime())) return '';
+          const pad = value => String(value).padStart(2, '0');
+          return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+        }
+        function formatConsoleRelative(at) {
+          const diff = Math.max(0, Date.now() - Number(at || 0));
+          const seconds = Math.floor(diff / 1000);
+          if (seconds < 10) return 'just now';
+          if (seconds < 60) return `${seconds}s ago`;
+          const minutes = Math.floor(seconds / 60);
+          if (minutes < 60) return `${minutes}m ago`;
+          const hours = Math.floor(minutes / 60);
+          if (hours < 24) return `${hours}h ago`;
+          return `${Math.floor(hours / 24)}d ago`;
+        }
+        function consoleTimeLabel(entry) {
+          return consoleRelativeTime ? formatConsoleRelative(entry.at) : formatConsoleTime(entry.at);
+        }
+        function consoleTimeTitle(entry) {
+          return consoleRelativeTime ? formatConsoleTime(entry.at) : formatConsoleRelative(entry.at);
+        }
+        function copyTextToClipboard(text) {
+          const value = String(text || '');
+          const done = () => { try { showAutosolveFeedback('Copied.'); } catch (_) {} };
+          if (navigator.clipboard?.writeText) {
+            return navigator.clipboard.writeText(value).then(done).catch(() => {
+              fallbackCopy();
+              done();
+            });
+          }
+          fallbackCopy();
+          done();
+          return Promise.resolve();
+          function fallbackCopy() {
+            try {
+              const area = document.createElement('textarea');
+              area.value = value;
+              area.setAttribute('readonly', '');
+              area.style.position = 'fixed'; area.style.opacity = '0';
+              document.body.append(area);
+              area.select();
+              document.execCommand('copy');
+              area.remove();
+            } catch (_) {}
+          }
+        }
+        let jumpHighlightTimer = 0;
+        function highlightNoteLines(lines, className = 'is-jump-highlight', duration = 1800) {
+          try { updateEditorLineRhythm(); } catch (_) {}
+          const labels = [...document.querySelectorAll('#note-line-numbers .note-line-number')];
+          labels.forEach(label => label.classList.remove('is-jump-highlight', 'is-var-highlight'));
+          (lines || []).forEach(line => labels[Number(line) - 1]?.classList.add(className));
+          window.clearTimeout(jumpHighlightTimer);
+          if (duration > 0) {
+            jumpHighlightTimer = window.setTimeout(() => {
+              labels.forEach(label => label.classList.remove('is-jump-highlight', 'is-var-highlight'));
+            }, duration);
+          }
+        }
+        function clearNoteLineHighlights() {
+          window.clearTimeout(jumpHighlightTimer);
+          document.querySelectorAll('#note-line-numbers .note-line-number.is-jump-highlight, #note-line-numbers .note-line-number.is-var-highlight')
+            .forEach(label => label.classList.remove('is-jump-highlight', 'is-var-highlight'));
+        }
+        // Move the MathLive caret to a 1-based note line, focus the field,
+        // and briefly highlight the row. Shared by Console, LaTeX, Variables
+        // and Functions navigation.
+        function jumpToNoteLine(lineNumber) {
+          const line = Number(lineNumber);
+          if (!Number.isInteger(line) || line < 1) return false;
+          try {
+            if (tabKind(activeNoteTab()) !== 'note') {
+              const noteTab = (noteTabs || []).find(tab => tabKind(tab) === 'note');
+              if (noteTab) switchNoteTab(noteTab.id);
+            }
+          } catch (_) {}
+          try {
+            document.body.classList.remove('home-active');
+            const screen = document.querySelector('#home-screen');
+            if (screen) screen.hidden = true;
+            const editor = document.querySelector('#editor-view');
+            if (editor) editor.hidden = false;
+          } catch (_) {}
+          try {
+            field.focus();
+            const ranges = typeof mathliveRowOffsetRanges === 'function' ? mathliveRowOffsetRanges(field) : null;
+            const range = ranges?.[line - 1];
+            if (range) field.position = range.start;
+            else {
+              const doc = mathliveAdapter.readDocument(field);
+              if (doc.status === 'ok') {
+                let position = doc.wrapped ? '\\displaylines{'.length : 0;
+                for (let index = 0; index < line - 1 && index < doc.rows.length; index++) position += doc.rows[index].length + 2;
+                field.position = Math.min(position, field.lastOffset ?? position);
+              }
+            }
+          } catch (_) {}
+          scheduleCaretScroll();
+          highlightNoteLines([line]);
+          return true;
+        }
+        // 1-based lines after `afterIndex` (0-based definition row) that
+        // reference a variable. Bound occurrences (d/dx, integrals, function
+        // parameters) never count as references.
+        function referencedVariableLines(rows, variable, { isFunction = false, afterIndex = -1 } = {}) {
+          const lines = [];
+          const pattern = isFunction
+            ? new RegExp(`(?<![A-Za-z])${variable}\\s*\\(`)
+            : new RegExp(`(?<![A-Za-z])${variable}(?![A-Za-z])`);
+          (rows || []).forEach((row, index) => {
+            if (index <= afterIndex) return;
+            try { if (autosolveBoundVariables(row).has(variable)) return; } catch (_) {}
+            const text = String(row || '')
+              .replace(/\\(?:text|mathrm|operatorname|textrm|textbf|textit)\s*\{[^}]*\}/g, ' ')
+              .replace(/\\[A-Za-z]+/g, ' ')
+              .replace(/\\./g, ' ');
+            if (pattern.test(text)) lines.push(index + 1);
+          });
+          return lines;
+        }
+        function recordConsoleEntry(level, text, extra = {}) {
           const message = String(text || '').trim();
           if (!message) return;
           if (!currentId && hasDraftContent()) { try { saveDraft(); } catch (_) {} }
@@ -2517,7 +3547,17 @@
             if (currentId === null) { consoleLoadedNoteId = null; consoleEntries = []; }
             else loadConsoleEntries();
           }
-          const entry = { id: makeId(), at: Date.now(), level: level === 'error' ? 'error' : 'info', text: message };
+          const normalizedLevel = ['info', 'warn', 'error'].includes(level) ? level : 'info';
+          const lineMatch = message.match(/^Line (\d+):/);
+          const entryLine = Number.isInteger(extra.line) ? extra.line : (lineMatch ? Number(lineMatch[1]) : null);
+          const entry = { id: makeId(), at: Date.now(), level: normalizedLevel, text: message };
+          if (Number.isInteger(entryLine)) entry.line = entryLine;
+          if (extra.tab) entry.tab = String(extra.tab);
+          if (extra.action) entry.action = String(extra.action);
+          if (typeof extra.input === 'string' && extra.input) entry.input = extra.input;
+          if (typeof extra.output === 'string' && extra.output) entry.output = extra.output;
+          if (Array.isArray(extra.vars) && extra.vars.length) entry.vars = extra.vars;
+          if (extra.meta && typeof extra.meta === 'object' && !Array.isArray(extra.meta)) entry.meta = extra.meta;
           consoleEntries.push(entry);
           if (consoleEntries.length > 400) consoleEntries = consoleEntries.slice(-400);
           schedulePersistConsoleEntries();
@@ -2547,12 +3587,13 @@
           const key = `${currentId || ''}|${line}|${message}`;
           if (key === lastAutosolveFailureKey) return;
           lastAutosolveFailureKey = key;
-          recordConsoleEntry('error', `Line ${line}: Auto solve failed [${message}]`);
+          recordConsoleEntry('error', `Line ${line}: Auto solve failed [${message}]`, { line, tab: 'autosolve', action: 'auto-solve' });
         }
         function resetVariableTracking() {
           variableSnapshot = new Map();
           variableTrackingSilent = true;
           variableOverflowKey = '';
+          variableWarnKeys.clear();
           clearVariableError(false);
         }
         function variableColorOf(row) {
@@ -3018,14 +4059,14 @@
             if (JSON.stringify(existing) !== JSON.stringify(stored)) writeActiveDefinitions(stored);
           }
           const nextSnapshot = new Map();
-          for (const def of state.activeList) nextSnapshot.set(def.variable, { line: def.rowIndex + 1, rowIndex: def.rowIndex, display: `${def.displayName || def.variable} = ${def.displayValue}`, source: def.source });
+          for (const def of state.activeList) nextSnapshot.set(def.variable, { line: def.rowIndex + 1, rowIndex: def.rowIndex, variable: def.variable, value: def.displayValue, display: `${def.displayName || def.variable} = ${def.displayValue}`, source: def.source });
           if (log && !variableTrackingSilent) {
             const matchedOld = new Set(), matchedNew = new Set();
             for (const [variable, now] of nextSnapshot) {
               const old = variableSnapshot.get(variable);
               if (!old) continue;
               matchedOld.add(variable); matchedNew.add(variable);
-              if (old.display !== now.display) recordConsoleEntry('info', `Line ${now.line}: New variable change [${old.display} TO ${now.display}]`);
+              if (old.display !== now.display) recordConsoleEntry('info', `Line ${now.line}: New variable change [${old.display} TO ${now.display}]`, { line: now.line, tab: 'variables', action: 'variable-change', vars: [{ name: variable, from: old.value ?? old.display, to: now.value ?? now.display }] });
             }
             const remainingOld = [...variableSnapshot.entries()].filter(([variable]) => !matchedOld.has(variable));
             const remainingNew = [...nextSnapshot.entries()].filter(([variable]) => !matchedNew.has(variable));
@@ -3036,10 +4077,43 @@
               const oldIndex = remainingOld.findIndex(([variable]) => variable === oldVariable);
               const newIndex = remainingNew.findIndex(([variable]) => variable === newVariable);
               remainingOld.splice(oldIndex, 1); remainingNew.splice(newIndex, 1);
-              recordConsoleEntry('info', `Line ${now.line}: New variable change [${old.display} TO ${now.display}]`);
+              recordConsoleEntry('info', `Line ${now.line}: New variable change [${old.display} TO ${now.display}]`, { line: now.line, tab: 'variables', action: 'variable-change', vars: [{ name: newVariable, from: old.value ?? old.display, to: now.value ?? now.display }] });
             }
-            for (const [, old] of remainingOld) recordConsoleEntry('info', `Line ${old.line}: Variable removed [${old.display}]`);
-            for (const [, now] of remainingNew) recordConsoleEntry('info', `Line ${now.line}: New variable [${now.display}]`);
+            for (const [, old] of remainingOld) recordConsoleEntry('info', `Line ${old.line}: Variable removed [${old.display}]`, { line: old.line, tab: 'variables', action: 'variable-change', vars: [{ name: old.variable || '', from: old.value ?? old.display, to: '' }] });
+            for (const [variable, now] of remainingNew) recordConsoleEntry('info', `Line ${now.line}: New variable [${now.display}]`, { line: now.line, tab: 'variables', action: 'variable-change', vars: [{ name: variable, from: '', to: now.value ?? now.display }] });
+            // Warn producers (one per variable per state change, deduped):
+            // unused variables, and undefined variables used on a `==` line.
+            for (const def of state.activeList) {
+              const usedLines = referencedVariableLines(state.rows, def.variable, { isFunction: Boolean(def.isFunction), afterIndex: def.rowIndex });
+              const unusedKey = `unused:${currentId || ''}:${def.variable}:${def.rowIndex}`;
+              if (!usedLines.length) {
+                if (!variableWarnKeys.has(unusedKey)) {
+                  variableWarnKeys.add(unusedKey);
+                  recordConsoleEntry('warn', `Line ${def.rowIndex + 1}: Variable ${def.displayName || def.variable} is defined but never used`, { line: def.rowIndex + 1, tab: 'variables', action: 'variable-unused' });
+                }
+              } else variableWarnKeys.delete(unusedKey);
+            }
+            try {
+              const definedNames = new Set(state.activeList.map(def => def.variable));
+              const functionNames = new Set(Object.keys(mathliveAdapter.readFunctionContext?.(state.rows, globalThis.MathNoteMathEngine) || {}));
+              state.rows.forEach((row, rowIndex) => {
+                if (!row || !mathliveAdapter.findTrigger?.(row)) return;
+                let bound = new Set();
+                try { bound = autosolveBoundVariables(row); } catch (_) {}
+                const text = String(row)
+                  .replace(/\\(?:text|mathrm|operatorname|textrm|textbf|textit)\s*\{[^}]*\}/g, ' ')
+                  .replace(/\\[A-Za-z]+/g, ' ')
+                  .replace(/\\./g, ' ');
+                for (const match of text.matchAll(/(?<![A-Za-z])([A-Za-z])(?![A-Za-z])/g)) {
+                  const name = match[1];
+                  if (definedNames.has(name) || functionNames.has(name) || bound.has(name) || name === 'e') continue;
+                  const warnKey = `undefined:${currentId || ''}:${name}:${rowIndex + 1}`;
+                  if (variableWarnKeys.has(warnKey)) continue;
+                  variableWarnKeys.add(warnKey);
+                  recordConsoleEntry('warn', `Line ${rowIndex + 1}: Variable ${name} is used but not defined`, { line: rowIndex + 1, tab: 'variables', action: 'variable-undefined' });
+                }
+              });
+            } catch (_) {}
           }
           variableSnapshot = nextSnapshot;
           variableTrackingSilent = false;
@@ -3843,14 +4917,35 @@
           if (command && key === ' ') {
             event.preventDefault(); event.stopImmediatePropagation();
             if (commandPalette && commandPalette.open) { closeCommandPalette(); return; }
-            if (document.querySelector('dialog[open]')) return;
-            const active = document.activeElement;
-            const inEditor = active === field || active === document.body || active === document.documentElement
-              || field.contains(active) || (field.shadowRoot && field.shadowRoot.contains(active));
-            if (commandPalette && commandPalette.open) { closeCommandPalette(); return; }
-            if (document.querySelector('dialog[open]')) return;
-            if (!inEditor) return;
+            const target = paletteTargetFromActive();
+            if (!target) return; // only from a focused MathLive input
+            commandPaletteTarget = target;
             openCommandPalette();
+            return;
+          }
+          if (command && !event.shiftKey && !event.altKey && key === 'j') {
+            if (document.body.classList.contains('home-active')) return;
+            if (document.querySelector('dialog[open]')) return;
+            const panel = document.querySelector('#ide-bottom-panel');
+            if (!panel) return;
+            event.preventDefault(); event.stopImmediatePropagation();
+            const visible = !panel.hidden && !document.body.classList.contains('console-hidden');
+            if (typeof setConsoleVisible === 'function') {
+              setConsoleVisible(!visible);
+              if (!visible) {
+                refreshIdePanels();
+                document.querySelector(`[data-output-tab="${activeOutputTab}"]`)?.focus();
+              }
+            } else {
+              panel.hidden = visible;
+              document.body.classList.toggle('console-hidden', visible);
+            }
+            return;
+          }
+          if (command && event.shiftKey && key === 'c') {
+            if (!lastCopyableResultLatex) return;
+            event.preventDefault(); event.stopImmediatePropagation();
+            void copyTextToClipboard(lastCopyableResultLatex);
             return;
           }
           if (command && key === 'a' && noteEditorOwnsEvent(event)) {
@@ -4235,6 +5330,7 @@
             renderedRows: insertedDocument.status === 'ok' ? insertedDocument.rows : null
           };
           autosolveSuppression = null;
+          if (result?.resultLatex) lastCopyableResultLatex = String(result.resultLatex);
           showAutosolveFeedback();
           updateEditorLineRhythm(); saveDraft(); scheduleCaretScroll();
           // field.value assignment does not emit an input event, so refresh

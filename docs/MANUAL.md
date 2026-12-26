@@ -93,14 +93,20 @@ From left to right:
 | `Enter` | New row / confirm |
 | `Space` | Answer the active statistics question |
 | `Control + /` | Switch between math and normal writing |
-| `Control + Space` | Open the command palette to insert symbols and functions |
+| `Control + Space` | Open the command palette to insert symbols and functions (from any math input) |
+| `Control + J` | Show or hide the bottom panel |
+| `Control + Shift + C` | Copy the last Auto Solve / REPL result as LaTeX |
 | `Command/Ctrl + S` | Save immediately |
 | `Command/Ctrl + Shift + S` | Export the note as TeX |
 | `Command/Ctrl + Shift + O` | Import a TeX or text file |
 
 ### Command palette
 
-Press **`Control + Space`** to open the command palette, a Spotlight-style inserter for math symbols and functions. Type to filter the list, use **↑/↓** to navigate, and press **Enter** to insert the selected command at the caret. Press **Esc** to close, or `Control + Space` again to toggle it.
+Press **`Control + Space`** while your cursor is in a math input — the note, the subset search box, a graph expression or input, or an Auto Draw math field — to open the command palette, a Spotlight-style inserter for math symbols and functions. It does not open on the home screen or from buttons and plain text fields. Type to search, use **↑/↓** to navigate, and press **Enter** to insert the selected command at the caret in that same input. Press **Esc** to close, or `Control + Space` again to toggle it.
+
+Search is forgiving: results are ranked by how well they match, a short query like `r` only shows names starting with `r`, and typos still find the intended command.
+
+**Example:** type `usm` and the first result is **Summation**; type `integrl` and the first result is **Indefinite integral**.
 
 The palette includes:
 
@@ -190,14 +196,40 @@ After the last question the table is inserted into the note:
 ![Output tabs](manual-assets/output-tabs.png)
 
 The bottom panel has these tabs:
-- **LaTeX** - the source and preview of the current note.
+- **LaTeX** - the source of every row. Click a row number to jump the caret to that line, hover a row to **Copy** its LaTeX, or use **Copy all** for the whole note.
 - **Graph** - graph output.
-- **Auto Solve** - the current solve result.
-- **Variables** - every active definition.
-- **Console** - a log of variable changes, errors and events.
-- **Functions** - note-defined functions.
+- **Auto Solve** - the REPL (see below).
+- **Variables** - every active definition, with where it is used.
+- **Console** - the audit log of errors, warnings and events for this note.
+- **Functions** - note-defined functions. Click a line to jump to its graph expression; invalid lines show a **WARN** badge explaining why.
 
-Close it with the **>_** console button in the left rail (on touch screens there is also an **×** in the tab bar).
+Press **`Control + J`** to show or hide the panel. Close it with the **>_** console button in the left rail (on touch screens there is also an **×** in the tab bar).
+
+#### Auto Solve REPL
+
+The **Auto Solve** tab is a mini calculator pinned to the bottom of the panel. A slim strip above the history previews the line your caret is on.
+
+**How to use:**
+1. Click the input at the bottom (it starts with `>`).
+2. Type an expression and press **Enter**.
+
+**Examples:** `2+3` gives `5`; then `ans*4` gives `20`; `sqrt(2)` gives the exact `√2` plus an `≈ 1.414…` line. `ans` and `_` mean the last result; `ans1`, `ans2` are earlier ones. Use the **deg/rad** toggle for trig angles.
+
+**Commands:** `vars` lists your variables, `clear vars` clears them from the note, `copy` / `copy plain` copy the last result, `deg` / `rad` set the angle unit, `history` lists what you typed, `help` shows the list. Anything else is treated as math, and an unknown word shows `Unknown command — try: vars, copy, deg, rad, help`.
+
+**Insert:** hover a result and click **Insert** to put it on the caret line in your note (undo with the usual undo), or **Copy** for its LaTeX. **↑/↓** recall what you typed before, even after reloading. Press **Esc** in the input to jump back to your note. Errors appear as red lines and never change your note.
+
+#### Console audit log
+
+Every line shows the time (`HH:MM:SS`, or relative like `2m ago` with the **Relative time** toggle — hover for the other form), a level badge (**INFO**, **WARN**, **ERROR**) and the message. Entries with `→ input` / `← output` and an action chip come from Auto Solve and the REPL.
+
+Click an entry that names a line to jump the caret there. Use the search box to filter live, the **All / Info / Warnings / Errors** buttons (with counts) to filter by level, **Copy log** or **Export** to save the log as text, and **Clear** to empty this note's log (it asks first).
+
+**Examples:** a failed `==` adds a clickable `ERROR` entry; an unused variable adds a `WARN` entry saying `Variable y is defined but never used`.
+
+#### Variables board
+
+Each row shows its value, its source line, and **used by N lines** — or an `unused` tag when nothing below it uses it. Click a variable name to highlight every line that depends on it in the note (click again or press **Esc** to clear); the detail line under it lists those lines and each one jumps the caret there. Editing a value here updates the note and logs the old → new change in the Console.
 
 ---
 
@@ -357,3 +389,4 @@ On phones the window fills the screen and the categories scroll horizontally; on
 - Radon Engine naming, About page and legal page.
 - Settings window redesign with page-title header and working back/forward.
 - In-note statistics table line references (`T1`, `T2`, …) in the gutter.
+- Bottom panel revamp: Auto Solve REPL (`ans`, `vars`, `copy`, `deg`/`rad`), Console audit log with search/filters/export, Variables used-by inspector, clickable LaTeX rows, `Control + J` panel toggle, `Control + Shift + C` copy-last-result, and a typo-tolerant command palette that only opens from math inputs.

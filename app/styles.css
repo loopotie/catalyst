@@ -2746,8 +2746,15 @@ math-field#equations { font-size:clamp(11.52px,1.92vw,20.48px)!important; }
   display: block; flex: 1 1 auto; min-width: 0; margin: 0;
   padding: 5px 9px; border-radius: 4px; background: #151619;
   color: #d8dde5; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text;
 }
+.ide-latex-toolbar { display: flex; align-items: center; gap: 10px; padding: 0 0 8px; }
+.ide-latex-count { color: #8c929b; font: 12px system-ui; }
+.ide-latex-gutter-button { background: transparent; border: 0; cursor: pointer; font: inherit; }
+.ide-latex-gutter-button:hover { color: #fff; }
+.ide-latex-copy-button { flex: none; align-self: center; border: 1px solid #34363a; border-radius: 5px; background: #18191b; color: #e6e9ee; padding: 2px 8px; font: 11px system-ui; cursor: pointer; opacity: 0; }
+.ide-latex-row:hover .ide-latex-copy-button, .ide-latex-row:focus-within .ide-latex-copy-button { opacity: 1; }
+.ide-latex-copy-button:hover { background: #232529; }
 .ide-latex-row[data-empty="true"] .ide-latex-code { background: transparent; color: #5f6670; }
 .ide-note-tab-item { display: flex; align-items: stretch; flex: none; min-width: 0; border-right: 1px solid #2a2c30; }
 .ide-note-tab-item .ide-note-tab { flex: 1 1 auto; min-width: 0; border-right: 0; }
@@ -2789,6 +2796,64 @@ math-field#equations { font-size:clamp(11.52px,1.92vw,20.48px)!important; }
 .ide-console-list { display: flex; flex-direction: column; gap: 2px; padding: 1px 0; }
 .ide-console-line { color: #e6e9ee; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ide-console-line.is-error { color: #ff6b6b; }
+.ide-console-line.is-warn { color: #f5c542; }
+#ide-bottom-content[data-output="autosolve"] { overflow: hidden !important; }
+.ide-repl-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.repl-header { display: flex; align-items: center; gap: 10px; flex: none; padding: 2px 0 8px; }
+.repl-angle { display: inline-flex; border: 1px solid #34363a; border-radius: 6px; overflow: hidden; }
+.repl-angle-button { border: 0; background: transparent; color: #9da3ac; padding: 3px 10px; font: 12px system-ui; cursor: pointer; }
+.repl-angle-button[aria-pressed="true"] { background: #2d3035; color: #fff; }
+.repl-count { color: #8c929b; font: 12px system-ui; }
+.repl-clear-button { margin-left: auto; }
+.repl-angle-button:focus-visible, .repl-clear-button:focus-visible, .repl-action-button:focus-visible,
+.console-toolbar button:focus-visible, .console-toolbar input:focus-visible, .ide-console-line:focus-visible,
+.ide-latex-gutter-button:focus-visible, .ide-latex-copy-button:focus-visible, .ide-function-jump:focus-visible,
+.ide-variable-detail-button:focus-visible, .repl-input:focus-visible {
+  outline: 2px solid #4d9cf5; outline-offset: 1px;
+}
+.repl-strip { flex: none; border-bottom: 1px solid #232529; padding: 6px 0; color: #8c929b; font: 12px system-ui; }
+.repl-strip-row { display: flex; align-items: center; gap: 9px; min-height: 26px; }
+.repl-strip-empty { color: #6f7680; }
+.repl-history { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 0; }
+.repl-line { color: #e6e9ee; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; padding: 1px 0; }
+.repl-input-line { color: #9da3ac; }
+.repl-result-line { display: flex; align-items: center; gap: 8px; }
+.repl-result-actions { display: inline-flex; gap: 6px; flex: none; opacity: 0; }
+.repl-result-line:hover .repl-result-actions, .repl-result-line:focus-within .repl-result-actions { opacity: 1; }
+.repl-action-button { border: 1px solid #34363a; border-radius: 5px; background: #18191b; color: #e6e9ee; padding: 2px 8px; font: 11px system-ui; cursor: pointer; }
+.repl-action-button:hover { background: #232529; }
+.repl-decimal-line { color: #9da3ac; }
+.repl-info-line { color: #b9bfc9; }
+.repl-line.is-error { color: #ff6b6b; }
+.repl-form { display: flex; align-items: center; gap: 8px; flex: none; border-top: 1px solid #232529; padding-top: 8px; }
+.repl-prompt { color: #4d9cf5; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.repl-input { flex: 1 1 auto; min-width: 0; background: transparent; border: 0; color: #fff; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; outline: none; padding: 2px 4px; }
+.repl-input::placeholder { color: #6f7680; }
+.ide-console-view { display: flex; flex-direction: column; height: 100%; overflow: hidden !important; }
+.console-toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: none; padding: 0 0 8px; border-bottom: 1px solid #232529; margin-bottom: 8px; }
+.console-search { flex: 1 1 140px; min-width: 110px; background: #18191b; border: 1px solid #34363a; border-radius: 5px; color: #fff; padding: 4px 8px; font: 12px system-ui; }
+.console-levels { display: inline-flex; border: 1px solid #34363a; border-radius: 6px; overflow: hidden; }
+.console-level-button, .console-tool-button { border: 0; background: transparent; color: #9da3ac; padding: 4px 8px; font: 12px system-ui; cursor: pointer; }
+.console-tool-button { border: 1px solid #34363a; border-radius: 6px; background: #18191b; }
+.console-level-button[aria-pressed="true"], .console-tool-button[aria-pressed="true"] { background: #2d3035; color: #fff; }
+.console-level-button:hover, .console-tool-button:hover { background: #232529; color: #fff; }
+.ide-console-view .ide-console-list { flex: 1 1 auto; min-height: 0; overflow: auto; }
+button.ide-console-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; width: 100%; text-align: left; background: transparent; border: 0; padding: 1px 2px; cursor: pointer; font: inherit; }
+button.ide-console-line:hover { background: #1a1c1f; }
+.console-time { color: #6f7680; flex: none; }
+.console-badge { flex: none; font-weight: 700; font-size: 10px; letter-spacing: .04em; padding: 0 4px; border: 1px solid #34363a; border-radius: 4px; color: #9da3ac; }
+.ide-console-line.level-error .console-badge { color: #ff6b6b; border-color: #5a2b2b; }
+.ide-console-line.level-warn .console-badge { color: #f5c542; border-color: #5a4a1e; }
+.console-text { color: inherit; }
+.console-io { display: block; width: 100%; color: #9da3ac; padding-left: 64px; }
+.console-action-chip { flex: none; font-size: 10px; border: 1px solid #34363a; border-radius: 999px; padding: 0 6px; color: #8ab4ff; background: #151a22; }
+.ide-variable-entry { flex-wrap: wrap; }
+.ide-variable-usage { flex: none; font-size: 11px; color: #8c929b; white-space: nowrap; }
+.ide-variable-usage.is-unused { color: #6f7680; border: 1px solid #2b2d30; border-radius: 999px; padding: 0 6px; }
+.ide-variable-detail { flex: 1 1 100%; color: #9da3ac; font-size: 11px; padding: 2px 0 2px 44px; }
+.ide-variable-detail-button { border: 1px solid #34363a; background: #18191b; color: #8ab4ff; border-radius: 5px; padding: 1px 7px; margin: 0 4px 2px 0; font: 11px system-ui; cursor: pointer; }
+.ide-variable-detail-button:hover { background: #232529; }
+.note-line-number.is-jump-highlight, .note-line-number.is-var-highlight { background: #2d3035; color: #fff; border-radius: 3px; }
 
 /* Integrated graph tab: Desmos-style workspace. */
 #editor-view[hidden] { display: none !important; }
@@ -2908,8 +2973,13 @@ body.console-hidden #workspace-body { grid-template-rows: minmax(0, 1fr) !import
 .ide-graph-console { display: flex !important; flex-direction: column !important; gap: 2px !important; width: 100% !important; }
 .ide-function-line { padding: 2px 4px; color: #d8dce2; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ide-function-prefix { color: #9aa0a8; }
+.ide-function-jump { background: transparent; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: left; }
+.ide-function-jump:hover { color: #fff; text-decoration: underline; }
 .ide-function-body { color: #eef1f5; }
 .ide-function-color { font-weight: 600; }
+.ide-function-warn { color: #f5c542; border-color: #5a4a1e; margin-left: 6px; }
+.ide-function-warn-reason { color: #f5c542; margin-left: 6px; }
+.ide-function-line .ide-latex-copy-button { margin-left: 8px; }
 @media (max-width: 760px) {
   /* Touch layout: the graph gets the top of the screen and the expression
      list moves to the bottom, within thumb reach. */
